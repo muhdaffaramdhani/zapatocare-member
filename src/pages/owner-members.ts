@@ -952,13 +952,14 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
 
                 <div class="space-y-2">
                   <button type="button" data-nav="/admin/member/${escapeHtml(member.kode)}" class="btn-pill btn-primary w-full font-semibold">Selesai</button>
-                  <button type="button" data-nav="/admin" class="btn-pill btn-ghost w-full text-xs">Ke Beranda</button>
+                  <button id="o6-again" type="button" class="btn-pill btn-ghost w-full text-xs font-semibold">Transaksi lagi</button>
                 </div>
               </div>
             </div>
           </main>
         `;
         bindNavButtons(app);
+        app.querySelector('#o6-again')?.addEventListener('click', () => void renderOwnerTransaksi(app, member.kode));
       } catch (err) {
         errEl.textContent = err instanceof Error ? err.message : 'Gagal menyimpan transaksi.';
         errEl.classList.remove('hidden');
@@ -991,26 +992,54 @@ export async function renderOwnerMembersList(app: HTMLElement): Promise<void> {
       if (!listEl) return;
 
       if (res.items.length === 0) {
-        listEl.innerHTML = `<div class="card-surface p-6 text-center text-xs text-[var(--color-neutral-500)]">Member tidak ditemukan.</div>`;
+        listEl.innerHTML = `
+          <div class="py-12 text-center space-y-2.5">
+            <div class="w-11 h-11 mx-auto rounded-full bg-[var(--color-primary-50)] text-[var(--color-primary-600)] flex items-center justify-center">
+              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="m13.5 8.5-5 5M8.5 8.5l5 5"/></svg>
+            </div>
+            <p class="text-sm font-bold text-[var(--color-neutral-900)]">Member tidak ditemukan</p>
+            <p class="text-xs text-[var(--color-neutral-500)]">Coba kata kunci lain.</p>
+          </div>
+        `;
         return;
       }
 
       listEl.innerHTML = `
-        <div class="card-surface divide-y divide-[var(--color-neutral-100)]">
+        <div class="card-surface divide-y divide-[var(--color-neutral-100)] overflow-hidden">
           ${res.items
-            .map(
-              (m) => `
-                <button type="button" data-nav="/admin/member/${escapeHtml(m.kode)}" class="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--color-neutral-25)] cursor-pointer">
-                  <div>
-                    <div class="text-sm font-semibold">${escapeHtml(m.nama)}</div>
-                    <div class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(m.kode)} · ${formatPoin(m.poin_aktif)}</div>
+            .map((m) => {
+              const isAktif = m.status === 'aktif';
+              const subText =
+                m.hari_sejak_order !== null
+                  ? `${escapeHtml(m.kode)} · ${m.hari_sejak_order} hari lalu`
+                  : `${escapeHtml(m.kode)} · Belum order`;
+              const statusBadge = !isAktif
+                ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--color-neutral-400)]"></span>Nonaktif</span>`
+                : m.perlu_diingatkan
+                  ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--color-primary-50)] text-[var(--color-primary-700)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--color-primary-600)]"></span>Perlu diingatkan</span>`
+                  : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--color-success-50)] text-[var(--color-success-700)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--color-success-600)]"></span>Aktif</span>`;
+
+              return `
+                <button type="button" data-nav="/admin/member/${escapeHtml(m.kode)}" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--color-neutral-50)]/70 transition-colors cursor-pointer">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-9 h-9 rounded-full bg-[var(--color-primary-600)] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                      ${escapeHtml(m.nama.charAt(0).toUpperCase())}
+                    </span>
+                    <div class="min-w-0">
+                      <div class="text-sm font-semibold text-[var(--color-neutral-900)] truncate">${escapeHtml(m.nama)}</div>
+                      <div class="text-[11px] font-mono-tabular text-[var(--color-neutral-500)] truncate">${subText}</div>
+                    </div>
                   </div>
-                  <span class="badge-pill ${m.status === 'aktif' ? 'bg-[var(--color-success-100)] text-[var(--color-success-700)]' : 'bg-[var(--color-danger-100)] text-[var(--color-danger-600)]'}">${m.status}</span>
+                  <div class="text-right space-y-1 shrink-0">
+                    <div class="text-xs font-mono-tabular font-semibold text-amber-700">${formatPoin(m.poin_aktif)}</div>
+                    <div>${statusBadge}</div>
+                  </div>
                 </button>
-              `
-            )
+              `;
+            })
             .join('')}
         </div>
+        <p class="text-center text-[11px] text-[var(--color-neutral-500)] pt-2">Menampilkan ${res.items.length} dari ${res.total} member</p>
       `;
       bindNavButtons(app);
     } catch (err) {
@@ -1025,7 +1054,9 @@ export async function renderOwnerMembersList(app: HTMLElement): Promise<void> {
       <div class="w-full max-w-[390px] space-y-4">
         <header class="flex items-center justify-between">
           <h1 class="text-2xl font-bold tracking-tight">Member</h1>
-          <button type="button" data-nav="/admin/member/baru" class="btn-pill btn-primary !min-h-[40px] !px-4 text-xs">+ Baru</button>
+          <button type="button" data-nav="/admin/member/baru" aria-label="Buat member baru" class="w-9 h-9 rounded-full bg-[var(--color-primary-600)] hover:bg-[var(--color-primary-700)] text-white flex items-center justify-center shadow-sm cursor-pointer transition-colors">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
         </header>
 
         <div class="relative">
@@ -1039,7 +1070,29 @@ export async function renderOwnerMembersList(app: HTMLElement): Promise<void> {
           <button type="button" data-filter="perlu" class="segmented-item flex-1">Perlu diingatkan</button>
         </div>
 
-        <div id="o7-list" class="text-xs text-[var(--color-neutral-500)]">Memuat...</div>
+        <div id="o7-list">
+          <div class="card-surface divide-y divide-[var(--color-neutral-100)] overflow-hidden animate-pulse">
+            ${Array.from({ length: 6 })
+              .map(
+                () => `
+                  <div class="px-4 py-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                      <span class="w-9 h-9 rounded-full bg-[var(--color-neutral-100)]"></span>
+                      <div class="space-y-1.5">
+                        <div class="h-3.5 w-24 rounded bg-[var(--color-neutral-100)]"></div>
+                        <div class="h-2.5 w-32 rounded bg-[var(--color-neutral-100)]"></div>
+                      </div>
+                    </div>
+                    <div class="space-y-1.5 flex flex-col items-end">
+                      <div class="h-3 w-12 rounded bg-[var(--color-neutral-100)]"></div>
+                      <div class="h-4 w-16 rounded-full bg-[var(--color-neutral-100)]"></div>
+                    </div>
+                  </div>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
       </div>
       ${renderOwnerTabBar('member')}
     </main>
