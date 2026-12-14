@@ -1423,42 +1423,134 @@ export async function renderOwnerSettings(app: HTMLElement): Promise<void> {
         <div class="w-full max-w-[390px] space-y-5">
           <h1 class="text-2xl font-bold tracking-tight">Pengaturan</h1>
 
-          <form id="o11-settings-form" class="card-surface p-5 space-y-3">
-            <h2 class="text-sm font-semibold">Aturan Poin &amp; Kartu Fisik</h2>
-            <div class="grid grid-cols-2 gap-3 text-xs">
-              <div><label class="font-semibold block mb-1">Rupiah / 1 poin</label><input name="rupiah_per_poin" type="number" value="${s.rupiah_per_poin}" class="input-field font-mono-tabular" /></div>
-              <div><label class="font-semibold block mb-1">Nilai tukar (Rp)</label><input name="nilai_tukar_poin" type="number" value="${s.nilai_tukar_poin}" class="input-field font-mono-tabular" /></div>
-              <div><label class="font-semibold block mb-1">Batas potong (%)</label><input name="batas_potongan_persen" type="number" value="${s.batas_potongan_persen}" class="input-field font-mono-tabular" /></div>
-              <div><label class="font-semibold block mb-1">Berlaku (hari)</label><input name="masa_berlaku_hari" type="number" value="${s.masa_berlaku_hari}" class="input-field font-mono-tabular" /></div>
-              <div><label class="font-semibold block mb-1">Pengingat (hari)</label><input name="batas_pengingat_hari" type="number" value="${s.batas_pengingat_hari}" class="input-field font-mono-tabular" /></div>
-              <div><label class="font-semibold block mb-1">E-money (poin)</label><input name="harga_emoney_poin" type="number" value="${s.harga_emoney_poin}" class="input-field font-mono-tabular" /></div>
-              <div><label class="font-semibold block mb-1">Tag lanyard (poin)</label><input name="harga_tag_poin" type="number" value="${s.harga_tag_poin}" class="input-field font-mono-tabular" /></div>
-              <div><label class="font-semibold block mb-1">Paket (poin)</label><input name="harga_paket_poin" type="number" value="${s.harga_paket_poin}" class="input-field font-mono-tabular" /></div>
+          <form id="o11-settings-form" class="card-surface p-5 space-y-4">
+            <div>
+              <h2 class="text-sm font-bold text-[var(--color-neutral-900)]">Aturan poin</h2>
+              <p class="text-[11px] text-[var(--color-neutral-500)] mt-0.5">Perubahan berlaku untuk transaksi berikutnya.</p>
             </div>
+
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="font-semibold text-[var(--color-neutral-700)] block mb-1.5">Rupiah per poin (perolehan)</label>
+                <div class="flex items-center rounded-[var(--radius-md)] border border-[var(--color-neutral-200)] bg-white focus-within:border-[var(--color-primary-600)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)] transition-all overflow-hidden">
+                  <span class="pl-3.5 pr-2.5 py-2.5 font-semibold text-[var(--color-neutral-500)] border-r border-[var(--color-neutral-200)] select-none">Rp</span>
+                  <input name="rupiah_per_poin" type="number" min="100" value="${s.rupiah_per_poin}" class="w-full px-3 py-2.5 text-sm font-mono-tabular font-semibold text-[var(--color-neutral-900)] outline-none bg-transparent" required />
+                </div>
+              </div>
+              <div>
+                <label class="font-semibold text-[var(--color-neutral-700)] block mb-1.5">Nilai tukar poin</label>
+                <div class="flex items-center rounded-[var(--radius-md)] border border-[var(--color-neutral-200)] bg-white focus-within:border-[var(--color-primary-600)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)] transition-all overflow-hidden">
+                  <span class="pl-3.5 pr-2.5 py-2.5 font-semibold text-[var(--color-neutral-500)] border-r border-[var(--color-neutral-200)] select-none">Rp</span>
+                  <input name="nilai_tukar_poin" type="number" min="1" value="${s.nilai_tukar_poin}" class="w-full px-3 py-2.5 text-sm font-mono-tabular font-semibold text-[var(--color-neutral-900)] outline-none bg-transparent" required />
+                </div>
+              </div>
+              <div>
+                <label class="font-semibold text-[var(--color-neutral-700)] block mb-1.5">Batas potongan per transaksi</label>
+                <div id="o11-batas-wrap" class="flex items-center rounded-[var(--radius-md)] border border-[var(--color-neutral-200)] bg-white focus-within:border-[var(--color-primary-600)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)] transition-all overflow-hidden">
+                  <input id="o11-batas-input" name="batas_potongan_persen" type="number" min="1" value="${s.batas_potongan_persen}" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular font-semibold text-[var(--color-neutral-900)] outline-none bg-transparent" required />
+                  <span class="pr-3.5 font-medium text-[var(--color-neutral-500)] select-none">%</span>
+                </div>
+                <p id="o11-batas-err" class="hidden text-[11px] font-medium text-[var(--color-danger-600)] mt-1">Maksimal 100%.</p>
+              </div>
+              <div>
+                <label class="font-semibold text-[var(--color-neutral-700)] block mb-1.5">Masa berlaku poin</label>
+                <div class="flex items-center rounded-[var(--radius-md)] border border-[var(--color-neutral-200)] bg-white focus-within:border-[var(--color-primary-600)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)] transition-all overflow-hidden">
+                  <input name="masa_berlaku_hari" type="number" min="1" value="${s.masa_berlaku_hari}" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular font-semibold text-[var(--color-neutral-900)] outline-none bg-transparent" required />
+                  <span class="pr-3.5 font-medium text-[var(--color-neutral-500)] select-none">hari</span>
+                </div>
+              </div>
+              <div>
+                <label class="font-semibold text-[var(--color-neutral-700)] block mb-1.5">Batas pengingat</label>
+                <div class="flex items-center rounded-[var(--radius-md)] border border-[var(--color-neutral-200)] bg-white focus-within:border-[var(--color-primary-600)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)] transition-all overflow-hidden">
+                  <input name="batas_pengingat_hari" type="number" min="1" value="${s.batas_pengingat_hari}" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular font-semibold text-[var(--color-neutral-900)] outline-none bg-transparent" required />
+                  <span class="pr-3.5 font-medium text-[var(--color-neutral-500)] select-none">hari</span>
+                </div>
+              </div>
+
+              <div class="pt-2 space-y-3">
+                <div class="text-[11px] font-semibold tracking-wider text-[var(--color-neutral-400)] uppercase">KARTU FISIK</div>
+                <div>
+                  <label class="font-semibold text-[var(--color-neutral-700)] block mb-1.5">Harga Kartu E-money Custom</label>
+                  <div class="flex items-center rounded-[var(--radius-md)] border border-[var(--color-neutral-200)] bg-white focus-within:border-[var(--color-primary-600)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)] transition-all overflow-hidden">
+                    <input name="harga_emoney_poin" type="number" min="1" value="${s.harga_emoney_poin}" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular font-semibold text-[var(--color-neutral-900)] outline-none bg-transparent" required />
+                    <span class="pr-3.5 font-medium text-[var(--color-neutral-500)] select-none">poin</span>
+                  </div>
+                </div>
+                <div>
+                  <label class="font-semibold text-[var(--color-neutral-700)] block mb-1.5">Harga Tag Lanyard</label>
+                  <div class="flex items-center rounded-[var(--radius-md)] border border-[var(--color-neutral-200)] bg-white focus-within:border-[var(--color-primary-600)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)] transition-all overflow-hidden">
+                    <input name="harga_tag_poin" type="number" min="1" value="${s.harga_tag_poin}" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular font-semibold text-[var(--color-neutral-900)] outline-none bg-transparent" required />
+                    <span class="pr-3.5 font-medium text-[var(--color-neutral-500)] select-none">poin</span>
+                  </div>
+                </div>
+                <div>
+                  <label class="font-semibold text-[var(--color-neutral-700)] block mb-1.5">Harga Paket Kartu + Tag</label>
+                  <div class="flex items-center rounded-[var(--radius-md)] border border-[var(--color-neutral-200)] bg-white focus-within:border-[var(--color-primary-600)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)] transition-all overflow-hidden">
+                    <input name="harga_paket_poin" type="number" min="1" value="${s.harga_paket_poin}" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular font-semibold text-[var(--color-neutral-900)] outline-none bg-transparent" required />
+                    <span class="pr-3.5 font-medium text-[var(--color-neutral-500)] select-none">poin</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-[var(--radius-md)] bg-[var(--color-primary-50)] text-[var(--color-primary-800)] px-3.5 py-2.5 text-xs flex items-center gap-2.5">
+              <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 text-[var(--color-primary-600)]" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+              <span>Poin segera hangus (30 hari) bersifat tetap.</span>
+            </div>
+
             <p id="o11-msg" class="hidden text-xs font-medium"></p>
-            <button type="submit" class="btn-pill btn-primary w-full">Simpan Pengaturan</button>
+            <button id="o11-save-btn" type="submit" class="btn-pill btn-primary w-full font-semibold">Simpan pengaturan</button>
           </form>
 
-          <form id="o11-pin-form" class="card-surface p-5 space-y-3">
-            <h2 class="text-sm font-semibold">Ubah PIN Admin</h2>
-            ${renderPinBoxesHtml('o11-pin-lama', 'PIN Lama')}
-            ${renderPinBoxesHtml('o11-pin-baru', 'PIN Baru')}
-            <p id="o11-pin-msg" class="hidden text-xs font-medium"></p>
-            <button type="submit" class="btn-pill btn-secondary w-full">Simpan PIN Admin</button>
-          </form>
+          <section class="card-surface p-5 space-y-2">
+            <h2 class="text-sm font-bold text-[var(--color-neutral-900)]">Keamanan</h2>
+            <div class="divide-y divide-[var(--color-neutral-100)]">
+              <button id="o11-open-pin-modal" type="button" class="w-full py-3 flex items-center justify-between gap-3 text-left cursor-pointer">
+                <span class="flex items-center gap-3">
+                  <span class="w-8 h-8 rounded-full bg-[var(--color-primary-50)] text-[var(--color-primary-600)] flex items-center justify-center shrink-0">
+                    <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+                  </span>
+                  <span class="text-xs font-semibold text-[var(--color-neutral-900)]">Ubah PIN admin</span>
+                </span>
+                <svg viewBox="0 0 24 24" class="w-4 h-4 text-[var(--color-neutral-400)]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
 
-          <button id="o11-logout" type="button" class="btn-pill btn-danger w-full">Keluar dari Akun</button>
+              <button id="o11-logout" type="button" class="w-full py-3 flex items-center gap-3 text-left cursor-pointer">
+                <span class="w-8 h-8 rounded-full bg-red-50 text-[var(--color-danger-600)] flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                </span>
+                <span class="text-xs font-semibold text-[var(--color-danger-600)]">Keluar</span>
+              </button>
+            </div>
+            <p class="text-[11px] text-[var(--color-neutral-400)] pt-1">ZapatoCare Member - Versi 1.0</p>
+          </section>
         </div>
         ${renderOwnerTabBar('pengaturan')}
       </main>
     `;
     bindNavButtons(app);
 
-    const oldPin = wirePinBoxes(app, 'o11-pin-lama');
-    const newPin = wirePinBoxes(app, 'o11-pin-baru');
+    const batasInput = app.querySelector<HTMLInputElement>('#o11-batas-input');
+    const batasWrap = app.querySelector<HTMLElement>('#o11-batas-wrap');
+    const batasErr = app.querySelector<HTMLElement>('#o11-batas-err');
+    const saveBtn = app.querySelector<HTMLButtonElement>('#o11-save-btn');
+
+    const validateBatas = (): boolean => {
+      const val = Number(batasInput?.value ?? 0);
+      const invalid = val > 100 || val < 1;
+      batasWrap?.classList.toggle('border-[var(--color-danger-500)]', invalid);
+      if (batasErr) {
+        batasErr.textContent = val > 100 ? 'Maksimal 100%.' : 'Minimal 1%.';
+        batasErr.classList.toggle('hidden', !invalid);
+      }
+      if (saveBtn) saveBtn.disabled = invalid;
+      return !invalid;
+    };
+    batasInput?.addEventListener('input', validateBatas);
 
     app.querySelector<HTMLFormElement>('#o11-settings-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!validateBatas()) return;
       const form = e.currentTarget as HTMLFormElement;
       const fd = new FormData(form);
       const payload = Object.fromEntries(
@@ -1467,10 +1559,8 @@ export async function renderOwnerSettings(app: HTMLElement): Promise<void> {
       const msgEl = app.querySelector<HTMLElement>('#o11-msg');
       try {
         await apiRequest('/api/settings', { method: 'PUT', body: payload });
-        if (msgEl) {
-          msgEl.textContent = 'Pengaturan berhasil disimpan.';
-          msgEl.className = 'text-xs font-medium text-[var(--color-success-700)]';
-        }
+        msgEl?.classList.add('hidden');
+        showMobileToast('Pengaturan disimpan');
       } catch (err) {
         if (msgEl) {
           msgEl.textContent = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan.';
@@ -1479,30 +1569,163 @@ export async function renderOwnerSettings(app: HTMLElement): Promise<void> {
       }
     });
 
-    app.querySelector('#o11-pin-form')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const msgEl = app.querySelector<HTMLElement>('#o11-pin-msg');
-      if (!oldPin || !newPin || !msgEl) return;
-      try {
-        await apiRequest('/api/owner/ubah-pin', {
-          method: 'POST',
-          body: { pin_lama: oldPin.value, pin_baru: newPin.value },
-        });
-        oldPin.value = '';
-        newPin.value = '';
-        wirePinBoxes(app, 'o11-pin-lama');
-        wirePinBoxes(app, 'o11-pin-baru');
-        msgEl.textContent = 'PIN Admin berhasil diperbarui.';
-        msgEl.className = 'text-xs font-medium text-[var(--color-success-700)]';
-      } catch (err) {
-        msgEl.textContent = err instanceof Error ? err.message : 'Gagal mengubah PIN.';
-        msgEl.className = 'text-xs font-medium text-[var(--color-danger-600)]';
-      }
+    app.querySelector('#o11-open-pin-modal')?.addEventListener('click', () => {
+      openMobileBottomSheet(app, (body, close) => {
+        let pinLama = '';
+        const isWeakPin = (p: string) =>
+          p === pinLama ||
+          '0123456789'.includes(p) ||
+          '9876543210'.includes(p) ||
+          new Set(p.split('')).size === 1;
+
+        const renderStep1 = (errorMsg?: string) => {
+          body.className = 'space-y-4 pt-1';
+          body.innerHTML = `
+            <div>
+              <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Masukkan PIN lama</h3>
+              <p class="text-xs text-[var(--color-neutral-500)] mt-1">Verifikasi PIN admin saat ini sebelum membuat PIN baru.</p>
+            </div>
+            ${renderPinBoxesHtml('o11-pm-lama', 'PIN lama')}
+            <p id="o11-pm1-err" class="${errorMsg ? '' : 'hidden'} text-xs font-medium text-[var(--color-danger-600)]">${escapeHtml(errorMsg ?? '')}</p>
+            <div class="space-y-2 pt-1">
+              <button id="o11-pm-next" type="button" class="btn-pill btn-primary w-full font-semibold" disabled>Lanjut</button>
+              <button id="o11-pm-cancel" type="button" class="btn-pill btn-ghost w-full">Batal</button>
+            </div>
+          `;
+          body.querySelector('#o11-pm-cancel')?.addEventListener('click', close);
+          const nextBtn = body.querySelector<HTMLButtonElement>('#o11-pm-next')!;
+          const err1El = body.querySelector<HTMLElement>('#o11-pm1-err')!;
+          const oldInput = wirePinBoxes(body, 'o11-pm-lama', (val) => {
+            nextBtn.disabled = val.length !== 6;
+          });
+          if (errorMsg) {
+            body.querySelectorAll('[data-pin-box]').forEach((b) => b.classList.add('border-[var(--color-danger-500)]'));
+          }
+          nextBtn.addEventListener('click', async () => {
+            const val = oldInput?.value ?? '';
+            if (val.length !== 6) return;
+            nextBtn.disabled = true;
+            nextBtn.textContent = 'Memverifikasi...';
+            try {
+              await apiRequest('/api/owner/masuk', {
+                method: 'POST',
+                body: { pin: val },
+              });
+              pinLama = val;
+              renderStep2();
+            } catch (err) {
+              const msg =
+                err instanceof ApiClientError && err.status === 401
+                  ? 'PIN admin lama salah.'
+                  : err instanceof Error
+                    ? err.message
+                    : 'PIN admin lama salah.';
+              err1El.textContent = msg;
+              err1El.classList.remove('hidden');
+              body.querySelectorAll('[data-pin-box]').forEach((b) => b.classList.add('border-[var(--color-danger-500)]'));
+              nextBtn.disabled = false;
+              nextBtn.textContent = 'Lanjut';
+            }
+          });
+        };
+
+        const renderStep2 = () => {
+          body.className = 'space-y-4 pt-1';
+          body.innerHTML = `
+            <div>
+              <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Buat PIN baru</h3>
+              <p class="text-xs text-[var(--color-neutral-500)] mt-1">PIN lama terverifikasi. Masukkan PIN 6 digit yang baru.</p>
+            </div>
+            <div class="space-y-3">
+              <div>
+                ${renderPinBoxesHtml('o11-pm-baru', 'PIN baru')}
+                <p id="o11-pm2-err1" class="hidden text-[11px] font-medium text-[var(--color-danger-600)] mt-1"></p>
+              </div>
+              <div>
+                ${renderPinBoxesHtml('o11-pm-ulang', 'Ulangi PIN baru')}
+                <p id="o11-pm2-err2" class="hidden text-[11px] font-medium text-[var(--color-danger-600)] mt-1">PIN tidak sama.</p>
+              </div>
+            </div>
+            <div class="rounded-[var(--radius-md)] bg-[var(--color-primary-50)] text-[var(--color-primary-800)] px-3.5 py-2.5 text-[11px] flex items-center gap-2">
+              <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 text-[var(--color-primary-600)]" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+              <span>Hindari tanggal lahir atau angka berurutan.</span>
+            </div>
+            <div class="space-y-2 pt-1">
+              <button id="o11-pm-save" type="button" class="btn-pill btn-primary w-full font-semibold" disabled>Simpan PIN</button>
+              <button id="o11-pm-cancel" type="button" class="btn-pill btn-ghost w-full">Batal</button>
+            </div>
+          `;
+          body.querySelector('#o11-pm-cancel')?.addEventListener('click', close);
+          const savePinBtn = body.querySelector<HTMLButtonElement>('#o11-pm-save')!;
+          const err1 = body.querySelector<HTMLElement>('#o11-pm2-err1')!;
+          const err2 = body.querySelector<HTMLElement>('#o11-pm2-err2')!;
+          let v1 = '';
+          let v2 = '';
+
+          const validate = () => {
+            const weak = v1.length === 6 && isWeakPin(v1);
+            const mismatch = v2.length === 6 && v1.length === 6 && v1 !== v2;
+            err1.textContent = 'PIN baru tidak boleh sama dengan PIN lama atau angka berurutan.';
+            err1.classList.toggle('hidden', !weak);
+            err2.classList.toggle('hidden', !mismatch);
+            savePinBtn.disabled = !(v1.length === 6 && v2.length === 6 && !weak && !mismatch);
+          };
+
+          wirePinBoxes(body, 'o11-pm-baru', (val) => {
+            v1 = val;
+            validate();
+          });
+          wirePinBoxes(body, 'o11-pm-ulang', (val) => {
+            v2 = val;
+            validate();
+          });
+
+          savePinBtn.addEventListener('click', async () => {
+            savePinBtn.disabled = true;
+            try {
+              await apiRequest('/api/owner/ubah-pin', {
+                method: 'POST',
+                body: { pin_lama: pinLama, pin_baru: v1 },
+              });
+              close();
+              showMobileToast('PIN diperbarui');
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : 'Gagal mengubah PIN.';
+              if (err instanceof ApiClientError && err.status === 401) {
+                renderStep1(msg);
+              } else {
+                err1.textContent = msg;
+                err1.classList.remove('hidden');
+                savePinBtn.disabled = false;
+              }
+            }
+          });
+        };
+
+        renderStep1();
+      });
     });
 
-    app.querySelector('#o11-logout')?.addEventListener('click', async () => {
-      await apiRequest('/api/owner/keluar', { method: 'POST' });
-      navigate('/admin/masuk', true);
+    app.querySelector('#o11-logout')?.addEventListener('click', () => {
+      openMobileBottomSheet(app, (body, close) => {
+        body.className = 'space-y-4 pt-1';
+        body.innerHTML = `
+          <div>
+            <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Keluar dari akun?</h3>
+            <p class="text-xs text-[var(--color-neutral-600)] mt-1">Kamu perlu memasukkan PIN admin lagi.</p>
+          </div>
+          <div class="space-y-2 pt-1">
+            <button id="o11-lo-confirm" type="button" class="btn-pill bg-[var(--color-danger-600)] hover:bg-[var(--color-danger-700)] text-white w-full font-semibold">Keluar</button>
+            <button id="o11-lo-cancel" type="button" class="btn-pill btn-ghost w-full">Batal</button>
+          </div>
+        `;
+        body.querySelector('#o11-lo-cancel')?.addEventListener('click', close);
+        body.querySelector('#o11-lo-confirm')?.addEventListener('click', async () => {
+          await apiRequest('/api/owner/keluar', { method: 'POST' });
+          close();
+          navigate('/admin/masuk', true);
+        });
+      });
     });
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 401) {
