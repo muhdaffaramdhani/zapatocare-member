@@ -1,0 +1,25 @@
+{
+  "name": "Zapatocare Member",
+  "short_name": "Zapatocare",
+  "description": "Platform member digital berbasis QR dan poin Zapatocare",
+  "start_url": "/masuk",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAFBFC",
+  "theme_color": "#0066CC",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
