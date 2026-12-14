@@ -314,6 +314,7 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
             <div class="space-y-1.5">
               <label class="text-xs font-semibold">Metode Pembayaran</label>
               <div class="segmented-control w-full">
+                <span id="o5-seg-thumb" class="segmented-thumb"></span>
                 <button type="button" data-metode="cash" class="segmented-item flex-1 is-active">Cash</button>
                 <button type="button" data-metode="qris" class="segmented-item flex-1">QRIS</button>
               </div>
@@ -348,6 +349,7 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
     `;
 
     bindNavButtons(app);
+    requestAnimationFrame(() => syncSegmentedThumb(app, '#o5-seg-thumb'));
     const hargaEl = app.querySelector<HTMLInputElement>('#o5-harga');
     const usePointEl = app.querySelector<HTMLInputElement>('#o5-use-point');
     const pointBox = app.querySelector<HTMLElement>('#o5-point-box');
@@ -407,6 +409,7 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
           app.querySelectorAll('[data-metode]').forEach((b) =>
             b.classList.toggle('is-active', b === btn)
           );
+          syncSegmentedThumb(app, '#o5-seg-thumb');
           schedulePreview();
         }
       });
