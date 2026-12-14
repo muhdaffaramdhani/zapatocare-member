@@ -1083,11 +1083,18 @@ export async function renderDesktopMemberDetail(
                 Reset PIN
               </button>
             </div>
-            ${!isAktif ? `<p class="text-[11px] font-medium text-[var(--color-danger-600)] px-1">Member nonaktif tidak dapat bertransaksi.</p>` : ''}
             <button id="d3-open-card" type="button" class="btn-pill btn-ghost w-full !min-h-[42px] text-xs font-semibold flex items-center justify-center gap-2" ${!isAktif ? 'disabled' : ''}>
               <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
               Terbitkan kartu fisik
             </button>
+            ${
+              !isAktif
+                ? `<div class="rounded-[var(--radius-lg)] bg-red-50 border border-red-200 px-3.5 py-2.5 flex items-start gap-2 text-xs text-[var(--color-danger-700)] leading-relaxed">
+                    <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-danger-600)]" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span><strong>Member nonaktif</strong> — tidak dapat mencatat transaksi atau menerbitkan kartu fisik.</span>
+                  </div>`
+                : ''
+            }
           </div>
         </div>
 
@@ -1160,7 +1167,7 @@ export async function renderDesktopMemberDetail(
       'member',
       'Detail Member',
       content,
-      `<button type="button" data-nav="/admin/member" class="btn-pill btn-ghost !min-h-[40px]">← Daftar Member</button>`
+      `<button type="button" data-nav="/admin/member" class="btn-pill btn-ghost !min-h-[40px] !px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold"><svg viewBox="0 0 24 24" class="w-4 h-4 text-[var(--color-neutral-600)]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>Daftar Member</button>`
     );
     bindShellLogout(app);
     wireFlippableMemberCard(app, 'd3');
