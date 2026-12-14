@@ -88,21 +88,6 @@ export function renderOwnerLogin(app: HTMLElement): void {
  * O2 Beranda Owner (Mobile)
  */
 export async function renderOwnerHome(app: HTMLElement): Promise<void> {
-  app.innerHTML = `
-    <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
-      <div class="w-full max-w-[390px] space-y-5">
-        <div class="h-12 w-1/2 bg-[var(--color-neutral-100)] rounded-[var(--radius-lg)] animate-pulse"></div>
-        <div class="h-36 bg-[var(--color-neutral-100)] rounded-[var(--radius-xl)] animate-pulse"></div>
-        <div class="grid grid-cols-2 gap-3">
-          <div class="h-24 bg-[var(--color-neutral-100)] rounded-[var(--radius-xl)] animate-pulse"></div>
-          <div class="h-24 bg-[var(--color-neutral-100)] rounded-[var(--radius-xl)] animate-pulse"></div>
-        </div>
-      </div>
-      ${renderOwnerTabBar('beranda')}
-    </main>
-  `;
-  bindNavButtons(app);
-
   try {
     const data = await apiRequest<OwnerBerandaResponse>('/api/owner/beranda');
 

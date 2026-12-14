@@ -310,9 +310,6 @@ export function renderDesktopLogin(app: HTMLElement): void {
  * D1 Dashboard
  */
 export async function renderDesktopDashboard(app: HTMLElement): Promise<void> {
-  app.innerHTML = renderDesktopShell('dashboard', 'Dashboard', `<p class="text-sm text-[var(--color-neutral-500)]">Memuat dashboard...</p>`);
-  bindShellLogout(app);
-
   try {
     const data = await apiRequest<OwnerDashboardResponse>('/api/owner/dashboard');
     const maxTx = Math.max(4, ...data.grafik_mingguan.map((g) => g.transaksi));
