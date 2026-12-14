@@ -24,59 +24,214 @@ import {
   wireCustomSelects,
   wirePinBoxes,
 } from '../components/ui.js';
+import { renderFlippableMemberCard, wireFlippableMemberCard } from '../components/flip-card.js';
+
+function showMobileToast(text: string): void {
+  document.getElementById('zc-mobile-toast')?.remove();
+  const toast = document.createElement('div');
+  toast.id = 'zc-mobile-toast';
+  toast.className =
+    'fixed top-5 left-1/2 -translate-x-1/2 z-[100] bg-[var(--color-neutral-900)] text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xl flex items-center gap-2 transition-opacity duration-200';
+  toast.innerHTML = `<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>${escapeHtml(text)}</span>`;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('opacity-0');
+    setTimeout(() => toast.remove(), 200);
+  }, 2000);
+}
+
+function openMobileBottomSheet(
+  app: HTMLElement,
+  renderContent: (body: HTMLElement, close: () => void) => void
+): void {
+  const backdrop = document.createElement('div');
+  backdrop.className =
+    'fixed inset-0 z-50 bg-black/45 backdrop-blur-xs opacity-0 transition-opacity duration-300 flex items-end justify-center';
+  backdrop.innerHTML = `
+    <div data-mbs-panel class="w-full max-w-[430px] bg-white rounded-t-[28px] shadow-2xl px-6 pt-2 pb-7 translate-y-full transition-transform duration-300 ease-out max-h-[90vh] overflow-y-auto">
+      <div data-mbs-handle class="w-full py-2 flex justify-center cursor-grab active:cursor-grabbing touch-none select-none">
+        <span class="w-10 h-1 rounded-full bg-[var(--color-neutral-200)]"></span>
+      </div>
+      <div data-mbs-body></div>
+    </div>
+  `;
+  app.appendChild(backdrop);
+
+  const panel = backdrop.querySelector<HTMLElement>('[data-mbs-panel]')!;
+  const handle = backdrop.querySelector<HTMLElement>('[data-mbs-handle]')!;
+  const body = backdrop.querySelector<HTMLElement>('[data-mbs-body]')!;
+
+  requestAnimationFrame(() => {
+    backdrop.classList.remove('opacity-0');
+    panel.classList.remove('translate-y-full');
+  });
+
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    backdrop.classList.add('opacity-0');
+    panel.style.transform = '';
+    panel.classList.add('translate-y-full');
+    setTimeout(() => backdrop.remove(), 300);
+  };
+
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) close();
+  });
+
+  let startY = 0;
+  let deltaY = 0;
+  let dragging = false;
+  handle.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    startY = e.clientY;
+    deltaY = 0;
+    panel.style.transition = 'none';
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    deltaY = Math.max(0, e.clientY - startY);
+    panel.style.transform = `translateY(${deltaY}px)`;
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    panel.style.transition = '';
+    if (deltaY > 90) close();
+    else panel.style.transform = '';
+  };
+  handle.addEventListener('pointerup', endDrag);
+  handle.addEventListener('pointercancel', endDrag);
+
+  renderContent(body, close);
+}
 
 /**
  * O4 Detail Member
  */
 export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): Promise<void> {
-  app.innerHTML = `<main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}"><div class="w-full max-w-[390px] text-sm text-[var(--color-neutral-500)]">Memuat detail member...</div></main>`;
-
   try {
     const data = await apiRequest<MemberDetailResponse>(`/api/members/${encodeURIComponent(kode)}`);
     const qrDataUrl = await QRCode.toDataURL(data.qr, { width: 180, margin: 1 });
+    const isAktif = data.status === 'aktif';
+    const latestKartu = data.kartu_fisik[0];
+    const kartuLabelStatus = latestKartu
+      ? `${labelJenisKartu(latestKartu.jenis)} · ${
+          latestKartu.status === 'dipesan'
+            ? 'Dipesan'
+            : latestKartu.status === 'diserahkan'
+              ? 'Diserahkan'
+              : 'Hilang'
+        }`
+      : 'Belum ada';
 
     app.innerHTML = `
-      <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
+      <main class="min-h-screen px-5 pt-8 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
         <div class="w-full max-w-[390px] space-y-5">
-          <header class="flex items-center gap-3">
-            <button type="button" data-nav="/admin/member" class="w-11 h-11 rounded-full bg-white border border-[var(--color-neutral-200)] flex items-center justify-center cursor-pointer" aria-label="Kembali">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+          <header class="flex items-center justify-between">
+            <button type="button" data-nav="/admin/member" class="w-9 h-9 rounded-full hover:bg-[var(--color-neutral-100)] flex items-center justify-center text-[var(--color-neutral-700)] cursor-pointer" aria-label="Kembali">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
             </button>
-            <div class="flex-1 min-w-0">
-              <h1 class="text-xl font-bold truncate">${escapeHtml(data.nama)}</h1>
-              <p class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(data.kode)}</p>
+            <h1 class="text-sm font-bold text-[var(--color-neutral-900)]">Detail Member</h1>
+            <div class="relative">
+              <button id="o4-more-btn" type="button" aria-label="Opsi lainnya" class="w-9 h-9 rounded-full hover:bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)] flex items-center justify-center cursor-pointer">
+                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="currentColor"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg>
+              </button>
+              <div id="o4-more-menu" class="hidden absolute right-0 top-full mt-1.5 w-48 rounded-[var(--radius-lg)] bg-white border border-[var(--color-neutral-200)] shadow-lg py-1.5 z-30 text-xs">
+                <button id="o4-dl-horiz" type="button" class="w-full px-3.5 py-2 text-left text-[var(--color-neutral-800)] hover:bg-[var(--color-neutral-50)] flex items-center gap-2.5 font-medium cursor-pointer">Cetak Kartu</button>
+                <button id="o4-edit-open" type="button" class="w-full px-3.5 py-2 text-left text-[var(--color-neutral-800)] hover:bg-[var(--color-neutral-50)] flex items-center gap-2.5 font-medium cursor-pointer">Ubah Nama</button>
+                <button id="o4-toggle-status" type="button" class="w-full px-3.5 py-2 text-left text-[var(--color-neutral-800)] hover:bg-[var(--color-neutral-50)] flex items-center gap-2.5 font-medium cursor-pointer">${isAktif ? 'Nonaktifkan Member' : 'Aktifkan Member'}</button>
+                <div class="my-1 border-t border-[var(--color-neutral-100)]"></div>
+                <button id="o4-delete-member" type="button" class="w-full px-3.5 py-2 text-left text-[var(--color-danger-600)] hover:bg-red-50 flex items-center gap-2.5 font-semibold cursor-pointer">Hapus Member</button>
+              </div>
             </div>
-            <span class="badge-pill ${data.status === 'aktif' ? 'bg-[var(--color-success-100)] text-[var(--color-success-700)]' : 'bg-[var(--color-danger-100)] text-[var(--color-danger-600)]'}">${data.status}</span>
           </header>
 
-          <section class="member-card-hero p-5 flex items-center justify-between gap-4">
-            <div class="relative z-10 space-y-1">
-              <div class="text-xs text-white/80">Poin aktif</div>
-              <div class="text-3xl font-bold font-mono-tabular">${formatPoin(data.poin_aktif)}</div>
-              <div class="text-xs text-white/90">Setara ${formatRupiah(data.setara_potongan)}</div>
-            </div>
-            <img src="${qrDataUrl}" alt="QR" class="relative z-10 w-20 h-20 rounded-[var(--radius-md)] bg-white p-1 shrink-0" />
-          </section>
+          ${renderFlippableMemberCard({
+            idPrefix: 'o4',
+            nama: data.nama,
+            kode: data.kode,
+            poinAktif: data.poin_aktif,
+            qrDataUrl,
+            dibuatPada: data.dibuat_pada,
+            transactions: data.riwayat.map((tx) => ({
+              tanggal: tx.tanggal,
+              poin_didapat: tx.poin_didapat,
+            })),
+          })}
 
-          <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" data-nav="/admin/transaksi/${escapeHtml(data.kode)}" class="btn-pill btn-primary col-span-2" ${data.status !== 'aktif' ? 'disabled' : ''}>
-              Catat Transaksi
+          <div class="space-y-2.5">
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" data-nav="/admin/transaksi/${escapeHtml(data.kode)}" class="btn-pill btn-primary !min-h-[42px] text-xs font-semibold flex items-center justify-center gap-1.5" ${!isAktif ? 'disabled' : ''}>
+                <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                Catat transaksi
+              </button>
+              <button id="o4-reset-pin" type="button" class="btn-pill btn-ghost !min-h-[42px] text-xs font-semibold flex items-center justify-center gap-1.5">
+                <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+                Reset PIN
+              </button>
+            </div>
+            <button id="o4-card-open" type="button" class="btn-pill btn-ghost w-full !min-h-[42px] text-xs font-semibold flex items-center justify-center gap-2" ${!isAktif ? 'disabled' : ''}>
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+              Terbitkan kartu fisik
             </button>
-            <button id="o4-edit-open" type="button" class="btn-pill btn-secondary">Ubah Info</button>
-            <button id="o4-card-open" type="button" class="btn-pill btn-secondary" ${data.status !== 'aktif' ? 'disabled' : ''}>Kartu Fisik</button>
-            <button id="o4-dl-horiz" type="button" class="btn-pill btn-ghost text-xs col-span-2">Cetak Kartu</button>
-            <button id="o4-reset-pin" type="button" class="btn-pill btn-ghost text-xs">Reset PIN Member</button>
-            <button id="o4-delete-member" type="button" class="btn-pill btn-danger text-xs">Hapus Member</button>
+            ${
+              !isAktif
+                ? `<div class="rounded-[var(--radius-lg)] bg-red-50 border border-red-200 px-3.5 py-2.5 flex items-start gap-2 text-xs text-[var(--color-danger-700)] leading-relaxed">
+                    <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-danger-600)]" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span><strong>Member nonaktif</strong> — tidak dapat mencatat transaksi atau menerbitkan kartu fisik.</span>
+                  </div>`
+                : ''
+            }
           </div>
 
-          <p id="o4-feedback" class="hidden text-xs font-medium"></p>
+          <section class="card-surface p-5 space-y-3.5">
+            <h2 class="text-sm font-bold text-[var(--color-neutral-900)]">Informasi</h2>
+            <dl class="space-y-2.5 text-xs">
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-[var(--color-neutral-500)]">Nama panggilan</dt>
+                <dd class="font-semibold text-[var(--color-neutral-900)] text-right">${escapeHtml(data.nama)}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-[var(--color-neutral-500)]">Status</dt>
+                <dd>
+                  ${
+                    isAktif
+                      ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--color-success-50)] text-[var(--color-success-700)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--color-success-600)]"></span>Aktif</span>`
+                      : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--color-neutral-400)]"></span>Nonaktif</span>`
+                  }
+                </dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-[var(--color-neutral-500)]">Poin aktif</dt>
+                <dd class="font-mono-tabular font-semibold text-amber-700">${formatPoin(data.poin_aktif)}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-[var(--color-neutral-500)]">Setara potongan</dt>
+                <dd class="font-mono-tabular font-semibold text-[var(--color-neutral-900)]">${formatRupiah(data.setara_potongan)}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-[var(--color-neutral-500)]">Order terakhir</dt>
+                <dd class="font-semibold text-[var(--color-neutral-900)]">${data.order_terakhir ? formatTanggal(data.order_terakhir) : '—'}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-[var(--color-neutral-500)]">Member sejak</dt>
+                <dd class="font-semibold text-[var(--color-neutral-900)]">${formatTanggal(data.dibuat_pada)}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-[var(--color-neutral-500)]">Kartu fisik</dt>
+                <dd class="font-semibold text-[var(--color-neutral-900)] text-right">${escapeHtml(kartuLabelStatus)}</dd>
+              </div>
+            </dl>
+          </section>
 
-          <section class="card-surface p-5 space-y-3">
-            <h2 class="text-sm font-semibold">Kartu Fisik</h2>
-            ${
-              data.kartu_fisik.length === 0
-                ? `<p class="text-xs text-[var(--color-neutral-500)]">Belum ada kartu fisik diterbitkan.</p>`
-                : `<ul class="divide-y divide-[var(--color-neutral-100)]">
+          ${
+            data.kartu_fisik.length > 0
+              ? `<section class="card-surface p-5 space-y-3">
+                  <h2 class="text-sm font-bold text-[var(--color-neutral-900)]">Status Kartu Fisik</h2>
+                  <ul class="divide-y divide-[var(--color-neutral-100)]">
                     ${data.kartu_fisik
                       .map(
                         (k) => `
@@ -99,12 +254,13 @@ export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): P
                         `
                       )
                       .join('')}
-                  </ul>`
-            }
-          </section>
+                  </ul>
+                </section>`
+              : ''
+          }
 
           <section class="card-surface p-5 space-y-3">
-            <h2 class="text-sm font-semibold">Riwayat Transaksi (${data.riwayat.length})</h2>
+            <h2 class="text-sm font-bold text-[var(--color-neutral-900)]">Riwayat transaksi (${data.riwayat.length})</h2>
             ${
               data.riwayat.length === 0
                 ? `<p class="text-xs text-[var(--color-neutral-500)]">Belum ada transaksi.</p>`
@@ -131,96 +287,275 @@ export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): P
           </section>
         </div>
 
-        <!-- Modal Ubah Info -->
-        <div id="o4-edit-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-5">
-          <form id="o4-edit-form" class="card-surface p-6 max-w-sm w-full space-y-4">
-            <h3 class="text-base font-semibold">Ubah Info Member</h3>
-            <div class="space-y-1.5">
-              <label class="text-xs font-semibold">Nama</label>
-              <input id="o4-edit-nama" type="text" maxlength="40" value="${escapeHtml(data.nama)}" class="input-field" required />
-            </div>
-            <div class="space-y-1.5">
-              <label class="text-xs font-semibold">Status</label>
-              <select id="o4-edit-status" class="input-field">
-                <option value="aktif" ${data.status === 'aktif' ? 'selected' : ''}>Aktif</option>
-                <option value="nonaktif" ${data.status === 'nonaktif' ? 'selected' : ''}>Nonaktif</option>
-              </select>
-            </div>
-            <div class="flex gap-2">
-              <button id="o4-edit-cancel" type="button" class="btn-pill btn-ghost flex-1">Batal</button>
-              <button type="submit" class="btn-pill btn-primary flex-1">Simpan</button>
-            </div>
-          </form>
-        </div>
-
-        <!-- Modal Terbitkan Kartu Fisik -->
-        <div id="o4-card-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-5">
-          <form id="o4-card-form" class="card-surface p-6 max-w-sm w-full space-y-4">
-            <h3 class="text-base font-semibold">Terbitkan Kartu Fisik</h3>
-            <div class="space-y-1.5">
-              <label class="text-xs font-semibold">Jenis Kartu</label>
-              <select id="o4-card-jenis" class="input-field">
-                <option value="emoney_custom">Kartu E-money Custom (250 poin)</option>
-                <option value="tag_lanyard">Tag Lanyard (100 poin)</option>
-                <option value="paket">Paket E-money + Tag (300 poin)</option>
-              </select>
-            </div>
-            <div class="space-y-1.5">
-              <label class="text-xs font-semibold">Cara Pembayaran</label>
-              <select id="o4-card-cara" class="input-field">
-                <option value="poin">Tukar Poin</option>
-                <option value="tunai">Bayar Tunai (di luar aplikasi)</option>
-              </select>
-            </div>
-            <p id="o4-card-err" class="hidden text-xs font-medium text-[var(--color-danger-600)]"></p>
-            <div class="flex gap-2">
-              <button id="o4-card-cancel" type="button" class="btn-pill btn-ghost flex-1">Batal</button>
-              <button type="submit" class="btn-pill btn-primary flex-1">Terbitkan</button>
-            </div>
-          </form>
-        </div>
-
         ${renderOwnerTabBar('member')}
       </main>
     `;
 
     bindNavButtons(app);
-    const fb = app.querySelector<HTMLElement>('#o4-feedback');
+    wireFlippableMemberCard(app, 'o4');
 
-    const editModal = app.querySelector('#o4-edit-modal');
-    app.querySelector('#o4-edit-open')?.addEventListener('click', () => editModal?.classList.remove('hidden'));
-    app.querySelector('#o4-edit-cancel')?.addEventListener('click', () => editModal?.classList.add('hidden'));
-    app.querySelector('#o4-edit-form')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const nama = app.querySelector<HTMLInputElement>('#o4-edit-nama')?.value.trim() ?? '';
-      const status = app.querySelector<HTMLSelectElement>('#o4-edit-status')?.value ?? 'aktif';
-      await apiRequest(`/api/members/${encodeURIComponent(data.kode)}`, {
-        method: 'PATCH',
-        body: { nama, status },
+    const moreBtn = app.querySelector('#o4-more-btn');
+    const moreMenu = app.querySelector('#o4-more-menu');
+    moreBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      moreMenu?.classList.toggle('hidden');
+    });
+    moreMenu?.addEventListener('click', () => moreMenu.classList.add('hidden'));
+    document.addEventListener('click', () => moreMenu?.classList.add('hidden'));
+
+    app.querySelector('#o4-edit-open')?.addEventListener('click', () => {
+      openMobileBottomSheet(app, (body, close) => {
+        body.className = 'space-y-4 pt-1';
+        body.innerHTML = `
+          <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Ubah Nama Member</h3>
+          <form id="o4-edit-form" class="space-y-4">
+            <div class="space-y-1.5">
+              <label class="text-xs font-semibold">Nama panggilan</label>
+              <input id="o4-edit-nama" type="text" maxlength="40" value="${escapeHtml(data.nama)}" class="input-field" required />
+            </div>
+            <div class="space-y-2">
+              <button type="submit" class="btn-pill btn-primary w-full font-semibold">Simpan</button>
+              <button id="o4-edit-cancel" type="button" class="btn-pill btn-ghost w-full">Batal</button>
+            </div>
+          </form>
+        `;
+        body.querySelector('#o4-edit-cancel')?.addEventListener('click', close);
+        body.querySelector('#o4-edit-form')?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const nama = body.querySelector<HTMLInputElement>('#o4-edit-nama')?.value.trim() ?? '';
+          await apiRequest(`/api/members/${encodeURIComponent(data.kode)}`, {
+            method: 'PATCH',
+            body: { nama },
+          });
+          close();
+          showMobileToast('Nama member diperbarui');
+          void renderOwnerMemberDetail(app, data.kode);
+        });
       });
-      void renderOwnerMemberDetail(app, data.kode);
     });
 
-    const cardModal = app.querySelector('#o4-card-modal');
-    app.querySelector('#o4-card-open')?.addEventListener('click', () => cardModal?.classList.remove('hidden'));
-    app.querySelector('#o4-card-cancel')?.addEventListener('click', () => cardModal?.classList.add('hidden'));
-    app.querySelector('#o4-card-form')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const jenis = app.querySelector<HTMLSelectElement>('#o4-card-jenis')?.value as JenisKartuFisik;
-      const cara = app.querySelector<HTMLSelectElement>('#o4-card-cara')?.value as CaraKartuFisik;
-      const errEl = app.querySelector<HTMLElement>('#o4-card-err');
-      try {
-        await apiRequest(`/api/members/${encodeURIComponent(data.kode)}/kartu`, {
-          method: 'POST',
-          body: { jenis, cara },
+    app.querySelector('#o4-toggle-status')?.addEventListener('click', () => {
+      const nextStatus = isAktif ? 'nonaktif' : 'aktif';
+      openMobileBottomSheet(app, (body, close) => {
+        body.className = 'space-y-4 pt-1';
+        body.innerHTML = `
+          <div>
+            <h3 class="text-base font-bold text-[var(--color-neutral-900)]">${
+              isAktif
+                ? `Nonaktifkan member ${escapeHtml(data.nama)}?`
+                : `Aktifkan kembali member ${escapeHtml(data.nama)}?`
+            }</h3>
+            <p class="text-xs text-[var(--color-neutral-600)] mt-1 leading-relaxed">${
+              isAktif
+                ? 'Member tidak dapat bertransaksi atau menukar poin saat nonaktif. Poin tersimpan aman dan dapat diaktifkan kembali.'
+                : 'Member dapat kembali bertransaksi, mengumpulkan poin, dan memakai kartu member seperti biasa.'
+            }</p>
+          </div>
+          <div class="space-y-2">
+            <button id="o4-st-confirm" type="button" class="btn-pill ${
+              isAktif
+                ? 'bg-[var(--color-danger-600)] hover:bg-[var(--color-danger-700)] text-white'
+                : 'btn-primary'
+            } w-full font-semibold">${isAktif ? 'Nonaktifkan' : 'Aktifkan kembali'}</button>
+            <button id="o4-st-cancel" type="button" class="btn-pill btn-ghost w-full">Batal</button>
+          </div>
+        `;
+        body.querySelector('#o4-st-cancel')?.addEventListener('click', close);
+        body.querySelector('#o4-st-confirm')?.addEventListener('click', async () => {
+          await apiRequest(`/api/members/${encodeURIComponent(data.kode)}`, {
+            method: 'PATCH',
+            body: { status: nextStatus },
+          });
+          close();
+          showMobileToast(nextStatus === 'aktif' ? 'Member diaktifkan' : 'Member dinonaktifkan');
+          void renderOwnerMemberDetail(app, data.kode);
         });
-        void renderOwnerMemberDetail(app, data.kode);
-      } catch (err) {
-        if (errEl) {
-          errEl.textContent = err instanceof Error ? err.message : 'Gagal menerbitkan kartu.';
-          errEl.classList.remove('hidden');
-        }
-      }
+      });
+    });
+
+    app.querySelector('#o4-reset-pin')?.addEventListener('click', () => {
+      openMobileBottomSheet(app, (body, close) => {
+        body.className = 'space-y-4 pt-1';
+        body.innerHTML = `
+          <div>
+            <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Reset PIN ${escapeHtml(data.nama)}?</h3>
+            <p class="text-xs text-[var(--color-neutral-600)] mt-1 leading-relaxed">
+              PIN lama dihapus. Pelanggan membuat PIN baru saat masuk berikutnya.
+            </p>
+          </div>
+          <div class="space-y-2">
+            <button id="o4-rp-confirm" type="button" class="btn-pill bg-[var(--color-danger-600)] hover:bg-[var(--color-danger-700)] text-white w-full font-semibold">Reset PIN</button>
+            <button id="o4-rp-cancel" type="button" class="btn-pill btn-ghost w-full">Batal</button>
+          </div>
+        `;
+        body.querySelector('#o4-rp-cancel')?.addEventListener('click', close);
+        body.querySelector('#o4-rp-confirm')?.addEventListener('click', async () => {
+          await apiRequest(`/api/members/${encodeURIComponent(data.kode)}/reset-pin`, { method: 'POST' });
+          close();
+          showMobileToast('PIN member direset');
+        });
+      });
+    });
+
+    app.querySelector('#o4-card-open')?.addEventListener('click', () => {
+      openMobileBottomSheet(app, (body, close) => {
+        const cardOptions: Array<{
+          jenis: JenisKartuFisik;
+          title: string;
+          desc: string;
+          poin: number;
+        }> = [
+          {
+            jenis: 'emoney_custom',
+            title: 'Kartu E-money Custom',
+            desc: 'QR member dicetak di kartu e-money atau Flazz',
+            poin: 2500,
+          },
+          {
+            jenis: 'tag_lanyard',
+            title: 'Tag Lanyard',
+            desc: 'Kartu gantung leher',
+            poin: 1000,
+          },
+          {
+            jenis: 'paket',
+            title: 'Paket Kartu + Tag',
+            desc: 'Kartu e-money custom dan tag lanyard',
+            poin: 3000,
+          },
+        ];
+        let selectedJenis: JenisKartuFisik | null = null;
+        let selectedCara: CaraKartuFisik = 'poin';
+
+        body.className = 'space-y-4 pt-1';
+        body.innerHTML = `
+          <div>
+            <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Terbitkan kartu fisik</h3>
+            <p class="text-xs text-[var(--color-neutral-500)] mt-1">Kartu dicetak pihak ketiga. Saldo e-money tidak terhubung dengan aplikasi.</p>
+          </div>
+          <div class="space-y-2">
+            ${cardOptions
+              .map(
+                (opt) => `
+                  <button type="button" data-kjenis="${opt.jenis}" class="w-full text-left p-3 rounded-[var(--radius-lg)] border border-[var(--color-neutral-200)] bg-white flex items-center justify-between gap-2.5 cursor-pointer">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="k-radio w-4 h-4 rounded-full border-2 border-[var(--color-neutral-300)] shrink-0"></span>
+                      <div class="min-w-0">
+                        <div class="text-xs font-semibold text-[var(--color-neutral-900)]">${opt.title}</div>
+                        <div class="text-[11px] text-[var(--color-neutral-500)] leading-snug">${opt.desc}</div>
+                      </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 whitespace-nowrap shrink-0">${opt.poin.toLocaleString('id-ID')} poin</span>
+                  </button>
+                `
+              )
+              .join('')}
+          </div>
+          <div class="segmented-control w-full" id="o4-kcara-seg">
+            <span class="segmented-thumb"></span>
+            <button type="button" data-kcara="poin" class="segmented-item flex-1 text-center is-active">Tukar poin</button>
+            <button type="button" data-kcara="tunai" class="segmented-item flex-1 text-center">Bayar tunai</button>
+          </div>
+          <div id="o4-kinfo" class="rounded-[var(--radius-lg)] border border-[var(--color-neutral-200)] p-3 text-xs space-y-1.5"></div>
+          <p id="o4-kerr" class="hidden text-xs text-[var(--color-danger-600)]"></p>
+          <div class="space-y-2">
+            <button id="o4-ksubmit" type="button" class="btn-pill btn-primary w-full font-semibold" disabled>Catat penerbitan</button>
+            <button id="o4-kcancel" type="button" class="btn-pill btn-ghost w-full">Batal</button>
+          </div>
+        `;
+
+        const seg = body.querySelector<HTMLElement>('#o4-kcara-seg')!;
+        const infoEl = body.querySelector<HTMLElement>('#o4-kinfo')!;
+        const submitBtn = body.querySelector<HTMLButtonElement>('#o4-ksubmit')!;
+        const errEl = body.querySelector<HTMLElement>('#o4-kerr')!;
+
+        const refreshState = () => {
+          body.querySelectorAll<HTMLButtonElement>('[data-kjenis]').forEach((btn) => {
+            const active = btn.dataset.kjenis === selectedJenis;
+            btn.classList.toggle('border-[var(--color-primary-600)]', active);
+            btn.classList.toggle('bg-[var(--color-primary-50)]/40', active);
+            const radio = btn.querySelector<HTMLElement>('.k-radio');
+            if (radio) {
+              radio.className = active
+                ? 'k-radio w-4 h-4 rounded-full border-[4px] border-[var(--color-primary-600)] bg-white shrink-0'
+                : 'k-radio w-4 h-4 rounded-full border-2 border-[var(--color-neutral-300)] shrink-0';
+            }
+          });
+          const opt = cardOptions.find((o) => o.jenis === selectedJenis);
+          const minNeeded = opt ? opt.poin : 1000;
+          const poinCukup = data.poin_aktif >= minNeeded;
+          if (selectedCara === 'poin') {
+            infoEl.innerHTML = `
+              <div class="flex justify-between"><span class="text-[var(--color-neutral-500)]">Poin saat ini</span><span class="font-semibold font-mono-tabular">${formatPoin(data.poin_aktif)}</span></div>
+              <div class="flex justify-between"><span class="text-[var(--color-neutral-500)]">${opt ? 'Poin dibutuhkan' : 'Minimal tukar kartu'}</span><span class="font-semibold font-mono-tabular">${formatPoin(minNeeded)}</span></div>
+              ${!poinCukup ? `<div class="rounded-lg bg-amber-50 text-amber-800 px-2.5 py-1.5 text-[11px] font-medium">Poin belum cukup untuk ditukar kartu. Pilih Bayar tunai.</div>` : ''}
+            `;
+          } else {
+            infoEl.innerHTML = `<div class="text-[var(--color-neutral-600)]">Pembayaran dilakukan di luar aplikasi. Poin tidak berkurang.</div>`;
+          }
+          submitBtn.disabled = !(Boolean(selectedJenis) && (selectedCara === 'tunai' || poinCukup));
+        };
+
+        requestAnimationFrame(() => syncSegmentedThumb(seg, '.segmented-thumb'));
+        body.querySelectorAll<HTMLButtonElement>('[data-kcara]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            body.querySelectorAll('[data-kcara]').forEach((b) => b.classList.toggle('is-active', b === btn));
+            syncSegmentedThumb(seg, '.segmented-thumb');
+            selectedCara = btn.dataset.kcara as CaraKartuFisik;
+            refreshState();
+          });
+        });
+        body.querySelectorAll<HTMLButtonElement>('[data-kjenis]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedJenis = btn.dataset.kjenis as JenisKartuFisik;
+            refreshState();
+          });
+        });
+        refreshState();
+        body.querySelector('#o4-kcancel')?.addEventListener('click', close);
+
+        submitBtn.addEventListener('click', async () => {
+          if (!selectedJenis) return;
+          try {
+            await apiRequest(`/api/members/${encodeURIComponent(data.kode)}/kartu`, {
+              method: 'POST',
+              body: { jenis: selectedJenis, cara: selectedCara },
+            });
+            body.className = 'text-center space-y-4 py-2';
+            body.innerHTML = `
+              <div class="w-12 h-12 mx-auto rounded-full bg-[var(--color-primary-600)] text-white flex items-center justify-center">
+                <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Penerbitan dicatat</h3>
+                <p class="text-xs text-[var(--color-neutral-500)] mt-1">Kirim file cetak ke pihak pencetak.</p>
+              </div>
+              <div class="space-y-2">
+                <button id="o4-kdl" type="button" class="btn-pill btn-primary w-full text-xs font-semibold flex items-center justify-center gap-2">
+                  <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Unduh file cetak
+                </button>
+                <button id="o4-kdone" type="button" class="btn-pill btn-ghost w-full text-xs font-semibold">Selesai</button>
+              </div>
+            `;
+            body.querySelector('#o4-kdl')?.addEventListener('click', () => {
+              void downloadPrintableCardPng({
+                kode: data.kode,
+                nama: data.nama,
+                qrPayload: data.qr,
+                orientation: 'horizontal',
+              });
+            });
+            body.querySelector('#o4-kdone')?.addEventListener('click', () => {
+              close();
+              void renderOwnerMemberDetail(app, data.kode);
+            });
+          } catch (err) {
+            errEl.textContent = err instanceof Error ? err.message : 'Gagal menerbitkan kartu.';
+            errEl.classList.remove('hidden');
+          }
+        });
+      });
     });
 
     app.querySelector('#o4-dl-horiz')?.addEventListener('click', () => {
@@ -233,33 +568,26 @@ export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): P
     });
 
     app.querySelector('#o4-delete-member')?.addEventListener('click', () => {
-      const m = document.createElement('div');
-      m.className = 'fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-5';
-      m.innerHTML = `
-        <div class="card-surface p-6 max-w-xs w-full space-y-4">
-          <h3 class="text-base font-bold">Hapus Member ${escapeHtml(data.nama)}?</h3>
-          <p class="text-xs text-[var(--color-neutral-600)]">Data member <span class="font-mono-tabular font-semibold">${escapeHtml(data.kode)}</span> beserta riwayat transaksinya akan dihapus permanen.</p>
-          <div class="flex gap-2">
-            <button id="o4-del-cancel" type="button" class="btn-pill btn-ghost flex-1">Batal</button>
-            <button id="o4-del-confirm" type="button" class="btn-pill btn-danger flex-1">Hapus</button>
+      openMobileBottomSheet(app, (body, close) => {
+        body.className = 'space-y-4 pt-1';
+        body.innerHTML = `
+          <div>
+            <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Hapus Member ${escapeHtml(data.nama)}?</h3>
+            <p class="text-xs text-[var(--color-neutral-600)] mt-1">Data member <span class="font-mono-tabular font-semibold">${escapeHtml(data.kode)}</span> beserta riwayat transaksinya akan dihapus permanen.</p>
           </div>
-        </div>
-      `;
-      app.appendChild(m);
-      m.querySelector('#o4-del-cancel')?.addEventListener('click', () => m.remove());
-      m.querySelector('#o4-del-confirm')?.addEventListener('click', async () => {
-        await apiRequest(`/api/members/${encodeURIComponent(data.kode)}`, { method: 'DELETE' });
-        m.remove();
-        navigate('/admin/member', true);
+          <div class="space-y-2">
+            <button id="o4-del-confirm" type="button" class="btn-pill bg-[var(--color-danger-600)] hover:bg-[var(--color-danger-700)] text-white w-full font-semibold">Ya, Hapus</button>
+            <button id="o4-del-cancel" type="button" class="btn-pill btn-ghost w-full">Batal</button>
+          </div>
+        `;
+        body.querySelector('#o4-del-cancel')?.addEventListener('click', close);
+        body.querySelector('#o4-del-confirm')?.addEventListener('click', async () => {
+          await apiRequest(`/api/members/${encodeURIComponent(data.kode)}`, { method: 'DELETE' });
+          close();
+          showMobileToast('Member dihapus');
+          navigate('/admin/member', true);
+        });
       });
-    });
-
-    app.querySelector('#o4-reset-pin')?.addEventListener('click', async () => {
-      await apiRequest(`/api/members/${encodeURIComponent(data.kode)}/reset-pin`, { method: 'POST' });
-      if (fb) {
-        fb.textContent = 'PIN member berhasil direset. Pelanggan dapat membuat PIN baru saat masuk.';
-        fb.className = 'text-xs font-medium text-[var(--color-success-700)]';
-      }
     });
 
     wireCustomSelects(app, async (_id, status, container) => {
@@ -269,6 +597,7 @@ export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): P
         method: 'PATCH',
         body: { status },
       });
+      showMobileToast('Status kartu diperbarui');
       void renderOwnerMemberDetail(app, data.kode);
     });
   } catch (err) {

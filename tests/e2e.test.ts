@@ -108,8 +108,9 @@ async function runE2E(): Promise<void> {
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '08-o7-daftar-member.png') });
 
     await page.goto(`${baseUrl}/admin/member/ZC-8F3K2Q`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('#o4-dl-horiz');
+    await page.waitForSelector('#o4-more-btn');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '09-o4-detail-member.png') });
+    await page.click('#o4-more-btn');
 
     // T-25: Verifikasi ukuran PNG cetak 1082x708
     const [dlHoriz] = await Promise.all([
