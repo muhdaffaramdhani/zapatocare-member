@@ -112,65 +112,74 @@ export function ownerPageBgStyle(): string {
 export function renderOwnerTabBar(
   active: 'beranda' | 'member' | 'pengingat' | 'pengaturan'
 ): string {
-  const navBtn = (
-    id: 'beranda' | 'member' | 'pengingat' | 'pengaturan',
-    label: string,
-    path: string,
-    icon: string
-  ) => {
-    const isActive = active === id;
-    return `
-      <button
-        type="button"
-        data-nav="${path}"
-        class="min-h-[44px] flex-1 flex flex-col items-center justify-center gap-0.5 rounded-[var(--radius-full)] text-[10px] font-semibold cursor-pointer transition-colors ${
-          isActive
-            ? 'text-[var(--color-primary-600)]'
-            : 'text-[var(--color-neutral-500)] hover:text-[var(--color-neutral-900)]'
-        }"
-      >
-        ${icon}
-        <span>${label}</span>
-      </button>
-    `;
-  };
+  const items: Array<{
+    id: 'beranda' | 'member' | 'pengingat' | 'pengaturan';
+    label: string;
+    path: string;
+    icon: string;
+  }> = [
+    {
+      id: 'beranda',
+      label: 'Beranda',
+      path: '/admin',
+      icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>`,
+    },
+    {
+      id: 'member',
+      label: 'Member',
+      path: '/admin/member',
+      icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c1.2-3.5 12.8-3.5 14 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 20c.8-2.2 4.8-2.2 6 0"/></svg>`,
+    },
+    {
+      id: 'pengingat',
+      label: 'Pengingat',
+      path: '/admin/pengingat',
+      icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>`,
+    },
+    {
+      id: 'pengaturan',
+      label: 'Pengaturan',
+      path: '/admin/pengaturan',
+      icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+    },
+  ];
 
   return `
-    <nav aria-label="Navigasi Kasir" class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[390px] z-30">
-      <div class="glass-blur elevation-3 border border-[var(--color-neutral-100)] rounded-[var(--radius-full)] px-2 py-1.5 flex items-center justify-between gap-1">
-        ${navBtn(
-          'beranda',
-          'Beranda',
-          '/admin',
-          `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>`
-        )}
-        ${navBtn(
-          'member',
-          'Member',
-          '/admin/member',
-          `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c1.2-3.5 12.8-3.5 14 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 20c.8-2.2 4.8-2.2 6 0"/></svg>`
-        )}
-        <button
-          type="button"
-          data-nav="/admin/scan"
-          aria-label="Pindai QR"
-          class="-mt-5 w-14 h-14 rounded-full bg-gradient-to-b from-[var(--color-primary-500)] to-[var(--color-primary-700)] text-white shadow-lg flex items-center justify-center shrink-0 cursor-pointer border-4 border-white"
-        >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><path d="M4 12h16"/></svg>
-        </button>
-        ${navBtn(
-          'pengingat',
-          'Pengingat',
-          '/admin/pengingat',
-          `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>`
-        )}
-        ${navBtn(
-          'pengaturan',
-          'Atur',
-          '/admin/pengaturan',
-          `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`
-        )}
+    <nav aria-label="Navigasi Admin" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3">
+      <div id="owner-tabbar" data-active-tab="${active}" class="relative bg-white/95 backdrop-blur-md border border-[var(--color-neutral-200)] rounded-full p-1.5 shadow-[0_12px_32px_-8px_rgba(24,24,27,0.16)] inline-flex items-center gap-1">
+        <span data-tab-thumb class="absolute top-1.5 bottom-1.5 left-0 rounded-full bg-[var(--color-primary-600)] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"></span>
+        ${items
+          .map((item) => {
+            const isActive = item.id === active;
+            return `
+              <button
+                type="button"
+                data-nav="${item.path}"
+                data-tab-id="${item.id}"
+                aria-label="${item.label}"
+                class="relative z-10 w-[52px] h-11 rounded-full flex items-center justify-center transition-colors duration-200 cursor-pointer ${
+                  isActive
+                    ? 'text-white'
+                    : 'text-[var(--color-neutral-600)] hover:text-[var(--color-neutral-900)]'
+                }"
+              >
+                ${item.icon}
+              </button>
+            `;
+          })
+          .join('')}
       </div>
+      <button
+        type="button"
+        data-nav="/admin/scan"
+        aria-label="Pindai QR"
+        class="w-14 h-14 rounded-full bg-[var(--color-primary-600)] hover:bg-[var(--color-primary-700)] text-white shadow-[0_10px_24px_-6px_rgba(0,102,204,0.55)] flex items-center justify-center shrink-0 cursor-pointer transition-transform active:scale-95"
+      >
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+          <path d="M4 7V5a1 1 0 0 1 1-1h2M20 7V5a1 1 0 0 0-1-1h-2M4 17v2a1 1 0 0 0 1 1h2M20 17v2a1 1 0 0 1-1 1h-2"/>
+          <path d="M8 12h8"/>
+        </svg>
+      </button>
     </nav>
   `;
 }

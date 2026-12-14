@@ -31,7 +31,39 @@ export function renderLogoLockup(subtitle = 'Sneaker & shoe laundry'): string {
   `;
 }
 
-let lastCustomerTab: 'kartu' | 'riwayat' | null = null;
+let lastCustomerTab: string | null = null;
+let lastOwnerTab: string | null = null;
+
+function animateTabThumb(tabbar: HTMLElement | null, lastTab: string | null): string | null {
+  if (!tabbar) return lastTab;
+  const activeId = tabbar.dataset.activeTab || null;
+  if (!activeId) return lastTab;
+  const thumb = tabbar.querySelector<HTMLElement>('[data-tab-thumb]');
+  const targetBtn = tabbar.querySelector<HTMLElement>(`[data-tab-id="${activeId}"]`);
+  const prevBtn = lastTab ? tabbar.querySelector<HTMLElement>(`[data-tab-id="${lastTab}"]`) : null;
+
+  if (!thumb || !targetBtn) return lastTab;
+
+  if (prevBtn && prevBtn !== targetBtn) {
+    thumb.style.transition = 'none';
+    thumb.style.width = `${prevBtn.offsetWidth}px`;
+    thumb.style.transform = `translateX(${prevBtn.offsetLeft}px)`;
+    requestAnimationFrame(() => {
+      thumb.style.transition = '';
+      thumb.style.width = `${targetBtn.offsetWidth}px`;
+      thumb.style.transform = `translateX(${targetBtn.offsetLeft}px)`;
+    });
+  } else {
+    thumb.style.transition = 'none';
+    thumb.style.width = `${targetBtn.offsetWidth}px`;
+    thumb.style.transform = `translateX(${targetBtn.offsetLeft}px)`;
+    requestAnimationFrame(() => {
+      thumb.style.transition = '';
+    });
+  }
+
+  return activeId;
+}
 
 export function renderCustomerTabBar(active: 'kartu' | 'riwayat' | 'akun'): string {
   const activeTab: 'kartu' | 'riwayat' = active === 'riwayat' ? 'riwayat' : 'kartu';
@@ -87,34 +119,8 @@ export function bindNavButtons(root: HTMLElement): void {
     });
   });
 
-  const tabbar = root.querySelector<HTMLElement>('#customer-tabbar');
-  if (tabbar) {
-    const activeId = (tabbar.dataset.activeTab as 'kartu' | 'riwayat') || 'kartu';
-    const thumb = tabbar.querySelector<HTMLElement>('[data-tab-thumb]');
-    const targetBtn = tabbar.querySelector<HTMLElement>(`[data-tab-id="${activeId}"]`);
-    const prevBtn = lastCustomerTab ? tabbar.querySelector<HTMLElement>(`[data-tab-id="${lastCustomerTab}"]`) : null;
-
-    if (thumb && targetBtn) {
-      if (prevBtn && prevBtn !== targetBtn) {
-        thumb.style.transition = 'none';
-        thumb.style.width = `${prevBtn.offsetWidth}px`;
-        thumb.style.transform = `translateX(${prevBtn.offsetLeft}px)`;
-        requestAnimationFrame(() => {
-          thumb.style.transition = '';
-          thumb.style.width = `${targetBtn.offsetWidth}px`;
-          thumb.style.transform = `translateX(${targetBtn.offsetLeft}px)`;
-        });
-      } else {
-        thumb.style.transition = 'none';
-        thumb.style.width = `${targetBtn.offsetWidth}px`;
-        thumb.style.transform = `translateX(${targetBtn.offsetLeft}px)`;
-        requestAnimationFrame(() => {
-          thumb.style.transition = '';
-        });
-      }
-      lastCustomerTab = activeId;
-    }
-  }
+  lastCustomerTab = animateTabThumb(root.querySelector<HTMLElement>('#customer-tabbar'), lastCustomerTab);
+  lastOwnerTab = animateTabThumb(root.querySelector<HTMLElement>('#owner-tabbar'), lastOwnerTab);
 }
 
 /**
