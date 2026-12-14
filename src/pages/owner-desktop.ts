@@ -58,6 +58,20 @@ interface OwnerDashboardResponse {
   }>;
 }
 
+function showDesktopToast(text: string): void {
+  document.getElementById('zc-desktop-toast')?.remove();
+  const toast = document.createElement('div');
+  toast.id = 'zc-desktop-toast';
+  toast.className =
+    'fixed top-5 left-1/2 -translate-x-1/2 z-[100] bg-[var(--color-neutral-900)] text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xl flex items-center gap-2 transition-opacity duration-200';
+  toast.innerHTML = `<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>${escapeHtml(text)}</span>`;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('opacity-0');
+    setTimeout(() => toast.remove(), 200);
+  }, 2000);
+}
+
 function renderDesktopShell(
   active: 'dashboard' | 'member' | 'pengingat' | 'pengaturan',
   title: string,
@@ -1074,7 +1088,6 @@ export async function renderDesktopMemberDetail(
               <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
               Terbitkan kartu fisik
             </button>
-            <p id="d3-fb" class="hidden text-xs font-medium text-[var(--color-success-700)] pt-1"></p>
           </div>
         </div>
 
@@ -1210,6 +1223,7 @@ export async function renderDesktopMemberDetail(
       m.querySelector('#d3-del-confirm')?.addEventListener('click', async () => {
         await apiRequest(`/api/members/${encodeURIComponent(data.kode)}`, { method: 'DELETE' });
         m.remove();
+        showDesktopToast('Member dihapus');
         navigate('/admin/member', true);
       });
     });
@@ -1237,11 +1251,7 @@ export async function renderDesktopMemberDetail(
       m.querySelector('#d3-rp-confirm')?.addEventListener('click', async () => {
         await apiRequest(`/api/members/${encodeURIComponent(data.kode)}/reset-pin`, { method: 'POST' });
         m.remove();
-        const fb = app.querySelector<HTMLElement>('#d3-fb');
-        if (fb) {
-          fb.textContent = 'PIN member berhasil direset.';
-          fb.classList.remove('hidden');
-        }
+        showDesktopToast('PIN member direset');
       });
     });
 
@@ -1282,6 +1292,7 @@ export async function renderDesktopMemberDetail(
           body: { status: nextStatus },
         });
         m.remove();
+        showDesktopToast(nextStatus === 'aktif' ? 'Member diaktifkan' : 'Member dinonaktifkan');
         void renderDesktopMemberDetail(app, data.kode);
       });
     });
@@ -1293,6 +1304,7 @@ export async function renderDesktopMemberDetail(
         method: 'PATCH',
         body: { status },
       });
+      showDesktopToast('Status kartu diperbarui');
       void renderDesktopMemberDetail(app, data.kode);
     });
 
@@ -1320,6 +1332,7 @@ export async function renderDesktopMemberDetail(
           },
         });
         m.remove();
+        showDesktopToast('Nama member diperbarui');
         void renderDesktopMemberDetail(app, data.kode);
       });
     });
