@@ -11,24 +11,41 @@ import {
 import { bindNavButtons, escapeHtml, renderPinBoxesHtml, wirePinBoxes } from '../components/ui.js';
 
 /**
- * O1 Masuk Owner (Mobile)
+ * O1 Masuk Owner (Mobile Berlapis)
  */
 export function renderOwnerLogin(app: HTMLElement): void {
   app.innerHTML = `
-    <main class="min-h-screen flex flex-col items-center justify-center px-5 py-10" style="${ownerPageBgStyle()}">
-      <div class="w-full max-w-[390px] space-y-6">
-        <div class="text-center space-y-3">
-          <img src="/assets/logo.png" alt="Zapatocare" class="w-16 h-16 mx-auto rounded-full shadow-sm" />
-          <div class="space-y-1">
-            <h1 class="text-2xl font-bold tracking-tight">Owner Zapatocare</h1>
-            <p class="text-sm text-[var(--color-neutral-600)]">Masukkan PIN owner untuk mengelola member &amp; transaksi.</p>
+    <main class="min-h-screen flex flex-col items-center justify-center px-5 py-8" style="${ownerPageBgStyle()}">
+      <div class="w-full max-w-[390px] space-y-5">
+        <section
+          class="rounded-[28px] p-6 text-white relative overflow-hidden shadow-[0_18px_40px_-10px_rgba(0,56,111,0.35)]"
+          style="background: linear-gradient(145deg, var(--color-primary-800) 0%, var(--color-primary-500) 100%);"
+        >
+          <div class="absolute inset-0 opacity-20 bg-cover bg-center pointer-events-none" style="background-image: url('/assets/card-bg.png');"></div>
+          <div class="relative z-10 flex items-center gap-3.5">
+            <img src="/assets/logo.png" alt="ZapatoCare" class="w-14 h-14 rounded-full bg-white p-1 shadow-md shrink-0" />
+            <div>
+              <span class="inline-block px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-semibold tracking-wider uppercase mb-1">Mode Kasir</span>
+              <h1 class="text-xl font-bold tracking-tight">ZapatoCare Kasir</h1>
+              <p class="text-xs text-white/80">Pindai QR &amp; catat transaksi member.</p>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <form id="o1-form" class="card-surface p-6 space-y-4">
-          ${renderPinBoxesHtml('o1-pin', 'PIN Owner (6 digit)')}
+        <form id="o1-form" class="card-surface p-6 space-y-5 shadow-[0_14px_32px_-8px_rgba(24,24,27,0.08)]">
+          <div class="space-y-1">
+            <h2 class="text-base font-bold">Masuk ke Akun Kasir</h2>
+            <p class="text-xs text-[var(--color-neutral-500)]">Masukkan PIN kasir 6 digit untuk melanjutkan.</p>
+          </div>
+          ${renderPinBoxesHtml('o1-pin', 'PIN Kasir (6 digit)')}
           <p id="o1-error" class="hidden text-xs font-medium text-[var(--color-danger-600)]"></p>
-          <button id="o1-submit" type="submit" class="btn-pill btn-primary w-full">Masuk</button>
+          <button
+            id="o1-submit"
+            type="submit"
+            class="btn-pill w-full text-white bg-gradient-to-b from-[var(--color-primary-500)] to-[var(--color-primary-600)] shadow-[0_8px_20px_-4px_rgba(0,102,204,0.45)]"
+          >
+            Masuk
+          </button>
         </form>
       </div>
     </main>
@@ -57,9 +74,9 @@ export function renderOwnerLogin(app: HTMLElement): void {
         method: 'POST',
         body: { pin: pinInput.value },
       });
-      navigate('/owner', true);
+      navigate('/admin', true);
     } catch (err) {
-      errEl.textContent = err instanceof Error ? err.message : 'PIN owner salah.';
+      errEl.textContent = err instanceof Error ? err.message : 'PIN kasir salah.';
       errEl.classList.remove('hidden');
       btn.disabled = false;
       btn.textContent = 'Masuk';
@@ -97,8 +114,8 @@ export async function renderOwnerHome(app: HTMLElement): Promise<void> {
               <p class="text-xs font-medium text-[var(--color-neutral-600)]">${escapeHtml(data.tanggal_label)}</p>
               <h1 class="text-2xl font-bold tracking-tight">Beranda</h1>
             </div>
-            <button type="button" data-nav="/owner/pengaturan" class="w-10 h-10 rounded-full bg-gradient-to-br from-[var(--color-primary-500)] to-[var(--color-primary-700)] text-white font-semibold flex items-center justify-center cursor-pointer">
-              O
+            <button type="button" data-nav="/admin/pengaturan" aria-label="Pengaturan" class="w-10 h-10 rounded-full bg-[var(--color-primary-50)] border border-[var(--color-primary-200)] text-[var(--color-primary-600)] flex items-center justify-center cursor-pointer">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-4 14.4-4 16 0"/></svg>
             </button>
           </header>
 
@@ -111,10 +128,10 @@ export async function renderOwnerHome(app: HTMLElement): Promise<void> {
               <p class="text-xs text-white/80">Pindai QR di kartu member atau masukkan kode member.</p>
             </div>
             <div class="flex gap-2">
-              <button type="button" data-nav="/owner/scan" class="btn-pill bg-white text-[var(--color-primary-700)] flex-1">
+              <button type="button" data-nav="/admin/scan" class="btn-pill bg-white text-[var(--color-primary-700)] flex-1">
                 Pindai QR
               </button>
-              <button type="button" data-nav="/owner/member/baru" class="btn-pill bg-white/15 text-white border border-white/25 px-4">
+              <button type="button" data-nav="/admin/member/baru" class="btn-pill bg-white/15 text-white border border-white/25 px-4">
                 + Member
               </button>
             </div>
@@ -134,7 +151,7 @@ export async function renderOwnerHome(app: HTMLElement): Promise<void> {
           <section class="card-surface p-5 space-y-3">
             <div class="flex items-center justify-between">
               <h2 class="text-sm font-semibold">Perlu Diingatkan</h2>
-              <button type="button" data-nav="/owner/pengingat" class="text-xs font-semibold text-[var(--color-primary-600)] cursor-pointer">
+              <button type="button" data-nav="/admin/pengingat" class="text-xs font-semibold text-[var(--color-primary-600)] cursor-pointer">
                 Semua
               </button>
             </div>
@@ -146,7 +163,7 @@ export async function renderOwnerHome(app: HTMLElement): Promise<void> {
                       .map(
                         (item) => `
                           <li class="py-2.5 flex items-center justify-between gap-2">
-                            <button type="button" data-nav="/owner/member/${escapeHtml(item.kode)}" class="text-left cursor-pointer">
+                            <button type="button" data-nav="/admin/member/${escapeHtml(item.kode)}" class="text-left cursor-pointer">
                               <div class="text-sm font-semibold">${escapeHtml(item.nama)}</div>
                               <div class="text-xs text-[var(--color-neutral-500)]">${item.hari_sejak_order ?? 0} hari · ${formatPoin(item.poin_aktif)}</div>
                             </button>
@@ -205,7 +222,7 @@ export async function renderOwnerHome(app: HTMLElement): Promise<void> {
     });
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 401) {
-      navigate('/owner/masuk', true);
+      navigate('/admin/masuk', true);
       return;
     }
     app.innerHTML = `<main class="p-6 text-center text-sm text-[var(--color-danger-600)]">Gagal memuat beranda.</main>`;
@@ -288,11 +305,11 @@ export function renderOwnerScan(app: HTMLElement): () => void {
     `;
     resultEl.querySelector('#o3-go-tx')?.addEventListener('click', async () => {
       await stopCamera();
-      navigate(`/owner/transaksi/${encodeURIComponent(m.kode)}`);
+      navigate(`/admin/transaksi/${encodeURIComponent(m.kode)}`);
     });
     resultEl.querySelector('#o3-go-detail')?.addEventListener('click', async () => {
       await stopCamera();
-      navigate(`/owner/member/${encodeURIComponent(m.kode)}`);
+      navigate(`/admin/member/${encodeURIComponent(m.kode)}`);
     });
   };
 
@@ -322,7 +339,7 @@ export function renderOwnerScan(app: HTMLElement): () => void {
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
         await stopCamera();
-        navigate('/owner/masuk', true);
+        navigate('/admin/masuk', true);
         return;
       }
       showScanError(
@@ -335,7 +352,7 @@ export function renderOwnerScan(app: HTMLElement): () => void {
   app.querySelector('#o3-back')?.addEventListener('click', async () => {
     stopped = true;
     await stopCamera();
-    navigate('/owner');
+    navigate('/admin');
   });
 
   kodeInput?.addEventListener('input', () => {
@@ -355,7 +372,7 @@ export function renderOwnerScan(app: HTMLElement): () => void {
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
         await stopCamera();
-        navigate('/owner/masuk', true);
+        navigate('/admin/masuk', true);
         return;
       }
       showScanError('Member Tidak Ditemukan', `Kode ZC-${code6} tidak terdaftar.`);

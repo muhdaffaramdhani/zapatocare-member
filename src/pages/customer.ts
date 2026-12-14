@@ -8,13 +8,16 @@ import {
   getTimeGreeting,
   renderCustomerTabBar,
   renderPinBoxesHtml,
+  syncSegmentedThumb,
   wirePinBoxes,
 } from '../components/ui.js';
+import { renderFlippableMemberCard, wireFlippableMemberCard } from '../components/flip-card.js';
 
 interface KartuResponse {
   kode: string;
   nama: string;
   status: 'aktif' | 'nonaktif';
+  dibuat_pada?: string;
   poin_aktif: number;
   setara_potongan: number;
   poin_segera_hangus: number;
@@ -30,6 +33,10 @@ interface KartuResponse {
     potongan_rupiah: number;
     nominal: number;
     metode: 'cash' | 'qris';
+    poin_didapat: number;
+  }>;
+  grafik_poin?: Array<{
+    tanggal: string;
     poin_didapat: number;
   }>;
 }
@@ -63,6 +70,81 @@ function extractSixCharCode(raw: string | null): string {
   return cleaned.startsWith('ZC-') ? cleaned.slice(3, 9) : cleaned.slice(0, 6);
 }
 
+function openDraggableBottomSheet(
+  app: HTMLElement,
+  renderContent: (body: HTMLElement, close: () => void) => void
+): { close: () => void } {
+  const backdrop = document.createElement('div');
+  backdrop.className =
+    'fixed inset-0 z-50 bg-black/45 backdrop-blur-xs opacity-0 transition-opacity duration-300 flex items-end justify-center';
+  backdrop.innerHTML = `
+    <div data-bs-panel class="w-full max-w-[430px] bg-white rounded-t-[28px] shadow-2xl px-6 pt-2 pb-7 translate-y-full transition-transform duration-300 ease-out max-h-[90vh] overflow-y-auto">
+      <div data-bs-handle class="w-full py-2.5 flex justify-center cursor-grab active:cursor-grabbing touch-none select-none">
+        <span class="w-10 h-1 rounded-full bg-[var(--color-neutral-200)]"></span>
+      </div>
+      <div data-bs-body></div>
+    </div>
+  `;
+  app.appendChild(backdrop);
+
+  const panel = backdrop.querySelector<HTMLElement>('[data-bs-panel]')!;
+  const handle = backdrop.querySelector<HTMLElement>('[data-bs-handle]')!;
+  const body = backdrop.querySelector<HTMLElement>('[data-bs-body]')!;
+
+  requestAnimationFrame(() => {
+    backdrop.classList.remove('opacity-0');
+    panel.classList.remove('translate-y-full');
+  });
+
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    backdrop.classList.add('opacity-0');
+    panel.style.transform = '';
+    panel.classList.add('translate-y-full');
+    setTimeout(() => backdrop.remove(), 300);
+  };
+
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) close();
+  });
+
+  let startY = 0;
+  let currentDelta = 0;
+  let dragging = false;
+
+  handle.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    startY = e.clientY;
+    currentDelta = 0;
+    panel.style.transition = 'none';
+    handle.setPointerCapture(e.pointerId);
+  });
+
+  handle.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    currentDelta = Math.max(0, e.clientY - startY);
+    panel.style.transform = `translateY(${currentDelta}px)`;
+  });
+
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    panel.style.transition = '';
+    if (currentDelta > 90) {
+      close();
+    } else {
+      panel.style.transform = '';
+    }
+  };
+  handle.addEventListener('pointerup', endDrag);
+  handle.addEventListener('pointercancel', endDrag);
+
+  renderContent(body, close);
+  return { close };
+}
+
 /**
  * C1 Masuk Pelanggan & C2 Buat PIN
  */
@@ -71,6 +153,7 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
   let mode: 'login' | 'create-pin' = 'login';
   let pendingKode = initialKode ? `ZC-${initialKode}` : '';
   let pendingNama = '';
+  let loginNotice = '';
 
   const render = () => {
     if (mode === 'create-pin') {
@@ -78,7 +161,7 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
         <main class="min-h-screen flex flex-col items-center px-5 pt-12 pb-10" style="${pageBgStyle()}">
           <div class="w-full max-w-[390px] space-y-6">
             <div class="text-center space-y-3 pt-4">
-              <img src="/assets/logo.png" alt="Zapatocare" class="w-16 h-16 mx-auto rounded-full shadow-sm" />
+              <img src="/assets/logo.png" alt="ZapatoCare" class="w-16 h-16 mx-auto rounded-full shadow-sm" />
               <div class="space-y-1">
                 <h1 class="text-2xl font-bold tracking-tight">Buat PIN Member</h1>
                 <p class="text-sm text-[var(--color-neutral-600)]">
@@ -99,7 +182,7 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
               <p id="c2-error" class="hidden text-xs font-medium text-[var(--color-danger-600)]"></p>
 
               <button id="c2-submit" type="submit" class="btn-pill btn-primary w-full">
-                Simpan PIN & Masuk
+                Simpan PIN
               </button>
               <button id="c2-back" type="button" class="btn-pill btn-ghost w-full">
                 Ganti Kode Member
@@ -145,34 +228,53 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
             method: 'POST',
             body: { kode: pendingKode, pin, pin_ulang: pinUlang },
           });
-          navigate('/kartu', true);
+          await apiRequest('/api/pelanggan/keluar', { method: 'POST' }).catch(() => undefined);
+          mode = 'login';
+          loginNotice = 'PIN berhasil dibuat. Silakan masuk dengan PIN baru kamu.';
+          render();
         } catch (err) {
           errEl.textContent = err instanceof Error ? err.message : 'Gagal membuat PIN.';
           errEl.classList.remove('hidden');
           btn.disabled = false;
-          btn.textContent = 'Simpan PIN & Masuk';
+          btn.textContent = 'Simpan PIN';
         }
       });
       return;
     }
 
     app.innerHTML = `
-      <main class="min-h-screen flex flex-col items-center px-5 pt-12 pb-10" style="${pageBgStyle()}">
-        <div class="w-full max-w-[390px] space-y-6">
-          <div class="text-center space-y-4 pt-6">
-            <img src="/assets/logo.png" alt="Zapatocare" class="w-[72px] h-[72px] mx-auto rounded-full shadow-sm" />
-            <div class="space-y-1.5">
-              <h1 class="text-2xl font-bold tracking-tight">Zapatocare Member</h1>
-              <p class="text-sm text-[var(--color-neutral-600)]">Lihat poin dan riwayat kartu member kamu.</p>
+      <main class="min-h-screen flex flex-col items-center justify-center px-5 py-8" style="${pageBgStyle()}">
+        <div class="w-full max-w-[390px] space-y-5">
+          <section
+            class="rounded-[28px] p-6 text-white relative overflow-hidden shadow-[0_18px_40px_-10px_rgba(0,56,111,0.35)]"
+            style="background: linear-gradient(145deg, var(--color-primary-800) 0%, var(--color-primary-500) 100%);"
+          >
+            <div class="absolute inset-0 opacity-20 bg-cover bg-center pointer-events-none" style="background-image: url('/assets/card-bg.png');"></div>
+            <div class="relative z-10 flex items-center gap-3.5">
+              <img src="/assets/logo.png" alt="ZapatoCare" class="w-14 h-14 rounded-full bg-white p-1 shadow-md shrink-0" />
+              <div>
+                <span class="inline-block px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-semibold tracking-wider uppercase mb-1">Member Digital</span>
+                <h1 class="text-xl font-bold tracking-tight">ZapatoCare Member</h1>
+                <p class="text-xs text-white/80">Lihat poin, QR kartu, &amp; riwayat perawatan sepatumu.</p>
+              </div>
             </div>
-          </div>
+          </section>
 
-          <form id="c1-form" class="card-surface p-6 space-y-4">
-            <h2 class="text-base font-semibold">Masuk ke akun member</h2>
+          <form id="c1-form" class="card-surface p-6 space-y-4 shadow-[0_14px_32px_-8px_rgba(24,24,27,0.08)]">
+            <div class="space-y-0.5">
+              <h2 class="text-base font-bold">Selamat Datang</h2>
+              <p class="text-xs text-[var(--color-neutral-500)]">Masukkan kode member dan PIN 6 digit kamu.</p>
+            </div>
+
+            ${
+              loginNotice
+                ? `<div class="rounded-[var(--radius-md)] bg-[var(--color-success-50)] border border-[var(--color-success-200)] text-[var(--color-success-700)] px-3.5 py-2.5 text-xs font-medium">${escapeHtml(loginNotice)}</div>`
+                : ''
+            }
 
             <div class="space-y-1.5">
               <label for="c1-kode" class="block text-xs font-semibold">Kode member</label>
-              <div class="flex items-center h-[52px] rounded-[var(--radius-lg)] border border-[var(--color-neutral-200)] bg-[var(--color-neutral-0)] px-4 gap-3 focus-within:border-[var(--color-primary-500)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)]">
+              <div class="flex items-center h-[52px] rounded-[var(--radius-lg)] border border-[var(--color-neutral-200)] bg-[var(--color-neutral-25)] px-4 gap-3 focus-within:bg-white focus-within:border-[var(--color-primary-500)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)] transition-all">
                 <span class="text-sm font-semibold text-[var(--color-neutral-600)]">ZC-</span>
                 <span class="w-px h-6 bg-[var(--color-neutral-200)]"></span>
                 <input
@@ -185,25 +287,25 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
                   class="w-full bg-transparent font-mono-tabular font-bold text-base uppercase tracking-wider outline-none"
                 />
               </div>
-              <p class="text-xs text-[var(--color-neutral-500)]">Kode ada di link dan kartu dari Zapatocare</p>
+              <p class="text-xs text-[var(--color-neutral-500)]">Kode ada di link dan kartu dari ZapatoCare</p>
             </div>
 
             ${renderPinBoxesHtml('c1-pin', 'PIN (6 digit)')}
 
             <p id="c1-error" class="hidden text-xs font-medium text-[var(--color-danger-600)]"></p>
 
-            <button id="c1-submit" type="submit" class="btn-pill btn-primary w-full">
+            <button
+              id="c1-submit"
+              type="submit"
+              class="btn-pill w-full text-white bg-gradient-to-b from-[var(--color-primary-500)] to-[var(--color-primary-600)] shadow-[0_8px_20px_-4px_rgba(0,102,204,0.45)]"
+            >
               Masuk
             </button>
 
             <p class="text-center text-xs text-[var(--color-neutral-500)]">
-              Belum punya PIN atau lupa PIN? Hubungi kasir Zapatocare.
+              Belum punya PIN atau lupa PIN? Hubungi kasir ZapatoCare.
             </p>
           </form>
-
-          <p class="text-center text-xs text-[var(--color-neutral-500)]">
-            Kumpulkan poin setiap cuci sepatu &amp; tukar potongan harga langsung.
-          </p>
         </div>
       </main>
     `;
@@ -262,6 +364,24 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
   };
 
   render();
+
+  if (initialKode.length === 6) {
+    void apiRequest<{ perlu_buat_pin?: boolean; kode?: string; nama?: string }>(
+      '/api/pelanggan/masuk',
+      { method: 'POST', body: { kode: `ZC-${initialKode}` } }
+    )
+      .then((res) => {
+        if (res.perlu_buat_pin) {
+          pendingKode = res.kode ?? `ZC-${initialKode}`;
+          pendingNama = res.nama ?? '';
+          mode = 'create-pin';
+          render();
+        }
+      })
+      .catch(() => {
+        // Member already has a PIN or invalid code: stay on login screen
+      });
+  }
 }
 
 /**
@@ -293,18 +413,35 @@ export async function renderCustomerCard(app: HTMLElement): Promise<void> {
     const banners: string[] = [];
     if (data.perlu_diingatkan && data.hari_sejak_order !== null) {
       banners.push(`
-        <div class="rounded-[var(--radius-lg)] bg-[var(--color-primary-50)] border border-[var(--color-primary-200)] p-3.5 text-xs text-[var(--color-primary-800)]">
-          <span class="font-semibold">Yuk rawat sepatumu lagi!</span> Sudah ${data.hari_sejak_order} hari sejak order terakhirmu.
+        <div class="rounded-[var(--radius-lg)] bg-amber-50/90 border border-amber-200 p-3.5 flex items-center gap-3">
+          <div class="w-9 h-9 rounded-full bg-amber-400/90 text-white flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          </div>
+          <div class="min-w-0 flex-1 text-xs">
+            <div class="font-bold text-[var(--color-neutral-900)]">Sepatumu sudah ${data.hari_sejak_order} hari belum dirawat</div>
+            <div class="text-[var(--color-neutral-600)] mt-0.5">Yuk kembali ke ZapatoCare, poin kamu masih aktif.</div>
+          </div>
+          <svg viewBox="0 0 24 24" class="w-4 h-4 text-[var(--color-neutral-400)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
         </div>
       `);
     }
     if (data.poin_segera_hangus > 0) {
       banners.push(`
-        <div class="rounded-[var(--radius-lg)] bg-[var(--color-amber-100)] border border-[var(--color-amber-500)]/30 p-3.5 text-xs text-[var(--color-amber-700)]">
-          <span class="font-semibold">${formatPoin(data.poin_segera_hangus)}</span> akan segera hangus dalam 30 hari ke depan.
-        </div>
+        <button type="button" data-nav="/riwayat" class="w-full text-left rounded-[var(--radius-lg)] bg-orange-50/70 border border-orange-300 p-3.5 flex items-center gap-3 cursor-pointer">
+          <div class="w-9 h-9 rounded-full bg-orange-500 text-white flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          </div>
+          <div class="min-w-0 flex-1 text-xs">
+            <div class="font-bold text-[var(--color-neutral-900)]">${formatPoin(data.poin_segera_hangus)} akan hangus</div>
+            <div class="text-[var(--color-neutral-600)] mt-0.5">Pakai dalam 30 hari ke depan sebelum hangus.</div>
+          </div>
+          <svg viewBox="0 0 24 24" class="w-4 h-4 text-[var(--color-neutral-400)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
       `);
     }
+
+    const isAktif = data.status === 'aktif';
+    const chartPoints = data.grafik_poin ?? data.riwayat_terbaru.map((t) => ({ tanggal: t.tanggal, poin_didapat: t.poin_didapat }));
 
     app.innerHTML = `
       <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${pageBgStyle()}">
@@ -314,42 +451,68 @@ export async function renderCustomerCard(app: HTMLElement): Promise<void> {
               <p class="text-xs font-medium text-[var(--color-neutral-600)]">${getTimeGreeting()}</p>
               <h1 class="text-2xl font-bold tracking-tight">${escapeHtml(data.nama)}</h1>
             </div>
-            <button type="button" data-nav="/akun" aria-label="Buka akun" class="w-11 h-11 rounded-full border border-[var(--color-neutral-200)] bg-[var(--color-neutral-0)] flex items-center justify-center shadow-xs cursor-pointer">
-              <span class="font-semibold text-sm text-[var(--color-primary-600)]">${escapeHtml(data.nama.charAt(0).toUpperCase())}</span>
+            <button type="button" data-nav="/akun" aria-label="Buka akun" class="w-11 h-11 rounded-full border border-[var(--color-neutral-200)] bg-[var(--color-neutral-0)] flex items-center justify-center shadow-xs cursor-pointer text-[var(--color-neutral-700)]">
+              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
             </button>
           </header>
 
           ${banners.join('')}
 
-          <section class="member-card-hero p-5 space-y-4">
-            <div class="relative z-10 flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <img src="/assets/logo.png" alt="Zapatocare" class="w-8 h-8 rounded-full bg-white p-0.5" />
-                <div>
-                  <div class="text-xs font-semibold text-white/80">ZAPATOCARE MEMBER</div>
-                  <div class="font-mono-tabular text-sm font-bold tracking-wider">${escapeHtml(data.kode)}</div>
-                </div>
-              </div>
-              <span class="badge-pill bg-white/20 text-white backdrop-blur-xs">
-                ${data.status === 'aktif' ? 'Aktif' : 'Nonaktif'}
-              </span>
-            </div>
-
-            <div class="relative z-10 flex items-end justify-between gap-3 pt-1">
-              <div>
-                <div class="text-xs text-white/80">Poin aktif</div>
-                <div class="text-3xl font-bold font-mono-tabular tracking-tight">${formatPoin(data.poin_aktif)}</div>
-                <div class="text-xs text-white/90 mt-1">Setara potongan ${formatRupiah(data.setara_potongan)}</div>
-              </div>
-              <button id="c3-qr-zoom" type="button" class="bg-white p-1.5 rounded-[var(--radius-md)] shadow-sm shrink-0 cursor-pointer" title="Perbesar QR">
-                <img src="${qrDataUrl}" alt="QR Member" class="w-20 h-20 block" />
+          <section class="space-y-2.5">
+            ${renderFlippableMemberCard({
+              idPrefix: 'c3',
+              nama: data.nama,
+              kode: data.kode,
+              poinAktif: data.poin_aktif,
+              qrDataUrl,
+              dibuatPada: data.dibuat_pada ?? new Date().toISOString(),
+              transactions: chartPoints,
+            })}
+            <div class="flex items-center justify-between gap-2 px-1">
+              <span id="c3-flip-hint" class="text-[11px] text-[var(--color-neutral-500)]">Ketuk kartu untuk grafik poin</span>
+              <button id="c3-qr-zoom" type="button" class="btn-pill btn-ghost !min-h-[34px] !px-3 text-xs font-semibold inline-flex items-center gap-1.5">
+                <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-[var(--color-neutral-600)]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM17 17h4v4h-4zM14 21h2"/></svg>
+                Perbesar QR
               </button>
             </div>
           </section>
 
           <section class="card-surface p-5 space-y-3">
             <div class="flex items-center justify-between">
-              <h2 class="text-sm font-semibold">Aktivitas Terbaru</h2>
+              <h2 class="text-sm font-bold text-[var(--color-neutral-900)]">Ringkasan poin</h2>
+              ${
+                isAktif
+                  ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--color-success-50)] text-[var(--color-success-700)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--color-success-600)]"></span>Aktif</span>`
+                  : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--color-neutral-400)]"></span>Nonaktif</span>`
+              }
+            </div>
+            <dl class="space-y-2.5 text-xs">
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-[var(--color-neutral-500)]">Poin aktif</dt>
+                <dd class="font-mono-tabular font-semibold text-[var(--color-neutral-900)]">${formatPoin(data.poin_aktif)}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-[var(--color-neutral-500)]">Setara potongan</dt>
+                <dd class="font-mono-tabular font-semibold text-[var(--color-neutral-900)]">${formatRupiah(data.setara_potongan)}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-[var(--color-neutral-500)]">Order terakhir</dt>
+                <dd class="font-semibold text-[var(--color-neutral-900)]">${data.order_terakhir ? formatTanggal(data.order_terakhir) : '—'}</dd>
+              </div>
+              ${
+                data.dibuat_pada
+                  ? `<div class="flex items-center justify-between gap-3">
+                      <dt class="text-[var(--color-neutral-500)]">Member sejak</dt>
+                      <dd class="font-semibold text-[var(--color-neutral-900)]">${formatTanggal(data.dibuat_pada)}</dd>
+                    </div>`
+                  : ''
+              }
+            </dl>
+          </section>
+
+          <section class="card-surface p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-[var(--color-neutral-900)]">Riwayat terbaru</h2>
               <button type="button" data-nav="/riwayat" class="text-xs font-semibold text-[var(--color-primary-600)] min-h-[36px] px-2 cursor-pointer">
                 Lihat semua
               </button>
@@ -360,32 +523,48 @@ export async function renderCustomerCard(app: HTMLElement): Promise<void> {
                 ? `<p class="text-sm text-[var(--color-neutral-500)] py-2">Belum ada transaksi tercatat.</p>`
                 : `<ul class="divide-y divide-[var(--color-neutral-100)]">
                     ${data.riwayat_terbaru
-                      .map(
-                        (tx) => `
+                      .map((tx) => {
+                        const pakaiPoinItem =
+                          tx.potongan_rupiah > 0
+                            ? `<li class="py-3 flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3">
+                                  <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                                    <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>
+                                  </span>
+                                  <div>
+                                    <div class="text-xs font-semibold text-[var(--color-neutral-900)]">Pakai poin</div>
+                                    <div class="text-[11px] text-[var(--color-neutral-500)]">${formatTanggal(tx.tanggal)}</div>
+                                  </div>
+                                </div>
+                                <div class="text-right">
+                                  <div class="text-xs font-semibold font-mono-tabular text-[var(--color-neutral-900)]">−${formatRupiah(tx.potongan_rupiah)}</div>
+                                  <div class="text-[11px] font-semibold text-[var(--color-danger-600)]">−${Math.round(tx.potongan_rupiah / 50)} poin</div>
+                                </div>
+                              </li>`
+                            : '';
+                        return `
                           <li class="py-3 flex items-center justify-between gap-3">
-                            <div>
-                              <div class="text-sm font-semibold">${formatRupiah(tx.nominal)}</div>
-                              <div class="text-xs text-[var(--color-neutral-500)]">${formatTanggal(tx.tanggal)} · ${tx.metode.toUpperCase()}</div>
+                            <div class="flex items-center gap-3">
+                              <span class="w-8 h-8 rounded-lg bg-[var(--color-primary-50)] text-[var(--color-primary-600)] flex items-center justify-center shrink-0">
+                                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
+                              </span>
+                              <div>
+                                <div class="text-xs font-semibold text-[var(--color-neutral-900)]">Transaksi</div>
+                                <div class="text-[11px] text-[var(--color-neutral-500)]">${formatTanggal(tx.tanggal)}</div>
+                              </div>
                             </div>
                             <div class="text-right">
-                              <span class="badge-pill bg-[var(--color-success-100)] text-[var(--color-success-700)]">+${tx.poin_didapat} poin</span>
+                              <div class="text-xs font-semibold font-mono-tabular text-[var(--color-neutral-900)]">${formatRupiah(tx.nominal)}</div>
+                              <div class="text-[11px] font-semibold text-[var(--color-success-700)]">+${tx.poin_didapat} poin</div>
                             </div>
                           </li>
-                        `
-                      )
+                          ${pakaiPoinItem}
+                        `;
+                      })
                       .join('')}
                   </ul>`
             }
           </section>
-        </div>
-
-        <div id="c3-qr-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-5">
-          <div class="card-surface p-6 max-w-xs w-full text-center space-y-4">
-            <h3 class="text-base font-semibold">Tunjukkan ke Kasir</h3>
-            <img src="${qrDataUrl}" alt="QR Member Besar" class="w-52 h-52 mx-auto rounded-[var(--radius-md)] border border-[var(--color-neutral-100)]" />
-            <p class="font-mono-tabular font-bold text-sm">${escapeHtml(data.kode)}</p>
-            <button id="c3-qr-close" type="button" class="btn-pill btn-primary w-full">Tutup</button>
-          </div>
         </div>
 
         ${renderCustomerTabBar('kartu')}
@@ -393,11 +572,53 @@ export async function renderCustomerCard(app: HTMLElement): Promise<void> {
     `;
 
     bindNavButtons(app);
-    const modal = app.querySelector('#c3-qr-modal');
-    app.querySelector('#c3-qr-zoom')?.addEventListener('click', () => modal?.classList.remove('hidden'));
-    app.querySelector('#c3-qr-close')?.addEventListener('click', () => modal?.classList.add('hidden'));
-    modal?.addEventListener('click', (e) => {
-      if (e.target === modal) modal.classList.add('hidden');
+    wireFlippableMemberCard(app, 'c3');
+
+    const flipCardEl = app.querySelector('#c3-flip-card');
+    const flipHint = app.querySelector('#c3-flip-hint');
+    flipCardEl?.addEventListener('click', () => {
+      const inner = app.querySelector('#c3-flip-inner');
+      if (flipHint && inner) {
+        flipHint.textContent = inner.classList.contains('is-flipped')
+          ? 'Ketuk kartu untuk kembali ke depan'
+          : 'Ketuk kartu untuk grafik poin';
+      }
+    });
+
+    app.querySelector('#c3-qr-zoom')?.addEventListener('click', () => {
+      openDraggableBottomSheet(app, (body, close) => {
+        body.className = 'space-y-4 pt-1';
+        body.innerHTML = `
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Kode QR Member</h3>
+            <button id="c3-qr-x" type="button" aria-label="Tutup" class="w-8 h-8 rounded-full hover:bg-[var(--color-neutral-100)] text-[var(--color-neutral-500)] flex items-center justify-center cursor-pointer">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="rounded-[var(--radius-lg)] bg-[var(--color-neutral-50)] px-3.5 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-full bg-[var(--color-primary-600)] text-white text-sm font-bold flex items-center justify-center shrink-0">
+                ${escapeHtml(data.nama.charAt(0).toUpperCase())}
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--color-neutral-900)] truncate">${escapeHtml(data.nama)}</div>
+                <div class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(data.kode)}</div>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 whitespace-nowrap">${formatPoin(data.poin_aktif)}</span>
+          </div>
+          <div class="p-3 bg-white rounded-[var(--radius-lg)] border border-[var(--color-neutral-100)] flex justify-center">
+            <img src="${qrDataUrl}" alt="QR Member Besar" class="w-52 h-52 block" />
+          </div>
+          <div class="rounded-[var(--radius-md)] bg-[var(--color-primary-50)] text-[var(--color-primary-800)] px-3.5 py-2.5 text-xs flex items-center gap-2.5">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 text-[var(--color-primary-600)]" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span>Tunjukkan QR ini ke kasir ZapatoCare.</span>
+          </div>
+          <button id="c3-qr-close" type="button" class="btn-pill btn-primary w-full font-semibold">Selesai</button>
+        `;
+        body.querySelector('#c3-qr-x')?.addEventListener('click', close);
+        body.querySelector('#c3-qr-close')?.addEventListener('click', close);
+      });
     });
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 401) {
@@ -422,234 +643,455 @@ export async function renderCustomerCard(app: HTMLElement): Promise<void> {
  * C4 Riwayat
  */
 export async function renderCustomerHistory(app: HTMLElement): Promise<void> {
-  let activeFilter: 'semua' | 'pakai' = 'semua';
+  let activeTab: 'semua' | 'transaksi' | 'pakai' = 'semua';
 
-  const loadAndRender = async () => {
-    app.innerHTML = `
-      <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${pageBgStyle()}">
-        <div class="w-full max-w-[390px] space-y-5">
-          <header class="pt-2 space-y-3">
+  app.innerHTML = `
+    <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${pageBgStyle()}">
+      <div class="w-full max-w-[390px] space-y-5">
+        <header class="pt-2 space-y-3">
+          <div class="flex items-center justify-between">
             <h1 class="text-2xl font-bold tracking-tight">Riwayat</h1>
-            <div class="segmented-control w-full">
-              <button type="button" data-filter="semua" class="segmented-item flex-1 ${activeFilter === 'semua' ? 'is-active' : ''}">Semua</button>
-              <button type="button" data-filter="pakai" class="segmented-item flex-1 ${activeFilter === 'pakai' ? 'is-active' : ''}">Pakai poin</button>
-            </div>
-          </header>
-          <div id="c4-content" class="space-y-4">
-            <div class="card-surface p-5 text-sm text-[var(--color-neutral-500)]">Memuat riwayat...</div>
+            <button type="button" data-nav="/akun" aria-label="Buka akun" class="w-10 h-10 rounded-full border border-[var(--color-neutral-200)] bg-[var(--color-neutral-0)] flex items-center justify-center shadow-xs cursor-pointer text-[var(--color-neutral-700)]">
+              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+            </button>
           </div>
+          <div class="segmented-control w-full" id="c4-seg">
+            <div class="segmented-thumb"></div>
+            <button type="button" data-filter="semua" class="segmented-item flex-1 text-center is-active">Semua</button>
+            <button type="button" data-filter="transaksi" class="segmented-item flex-1 text-center">Transaksi</button>
+            <button type="button" data-filter="pakai" class="segmented-item flex-1 text-center">Pakai poin</button>
+          </div>
+        </header>
+        <div id="c4-content" class="space-y-4">
+          <div class="card-surface p-5 text-sm text-[var(--color-neutral-500)]">Memuat riwayat...</div>
         </div>
-        ${renderCustomerTabBar('riwayat')}
-      </main>
-    `;
-    bindNavButtons(app);
+      </div>
+      ${renderCustomerTabBar('riwayat')}
+    </main>
+  `;
+  bindNavButtons(app);
 
-    app.querySelectorAll<HTMLElement>('[data-filter]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const next = btn.getAttribute('data-filter');
-        if (next === 'semua' || next === 'pakai') {
-          activeFilter = next;
-          void loadAndRender();
-        }
-      });
-    });
+  const segWrap = app.querySelector<HTMLElement>('#c4-seg');
+  if (segWrap) {
+    requestAnimationFrame(() => syncSegmentedThumb(segWrap, '.segmented-thumb'));
+  }
 
-    try {
-      const res = await apiRequest<RiwayatResponse>(`/api/pelanggan/riwayat?jenis=${activeFilter}`);
+  try {
+    const res = await apiRequest<RiwayatResponse>('/api/pelanggan/riwayat?jenis=semua');
+
+    const renderGroups = () => {
       const container = app.querySelector('#c4-content');
       if (!container) return;
 
-      if (res.groups.length === 0) {
+      const filteredGroups = res.groups
+        .map((g) => ({
+          bulan: g.bulan,
+          items: g.items.filter((item) => {
+            if (activeTab === 'semua') return true;
+            if (activeTab === 'transaksi') return item.jenis === 'transaksi';
+            return item.jenis === 'pakai_poin' || item.potongan_rupiah > 0;
+          }),
+        }))
+        .filter((g) => g.items.length > 0);
+
+      if (filteredGroups.length === 0) {
         container.innerHTML = `
-          <div class="card-surface p-6 text-center space-y-2">
-            <p class="text-sm font-semibold">Belum ada riwayat</p>
-            <p class="text-xs text-[var(--color-neutral-500)]">
-              ${activeFilter === 'pakai' ? 'Kamu belum pernah menukar poin.' : 'Transaksi cuci sepatumu akan muncul di sini.'}
-            </p>
+          <div class="py-14 text-center space-y-2.5">
+            <div class="w-11 h-11 rounded-full bg-[var(--color-primary-50)] text-[var(--color-primary-600)] mx-auto flex items-center justify-center">
+              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+            </div>
+            <p class="text-sm font-bold text-[var(--color-neutral-900)]">Belum ada riwayat</p>
+            <p class="text-xs text-[var(--color-neutral-500)]">Riwayat poin akan muncul setelah transaksi pertama.</p>
           </div>
         `;
         return;
       }
 
-      container.innerHTML = res.groups
-        .map(
-          (group) => `
-            <section class="space-y-2">
-              <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--color-neutral-500)] px-1">${escapeHtml(group.bulan || formatBulanTahun(group.items[0]?.tanggal ?? new Date()))}</h2>
-              <div class="card-surface divide-y divide-[var(--color-neutral-100)]">
-                ${group.items
-                  .map((item) => {
-                    const isCardRedeem = item.sumber === 'kartu_fisik';
-                    return `
-                      <div class="p-4 flex items-center justify-between gap-3">
-                        <div class="space-y-0.5">
-                          <div class="text-sm font-semibold">
-                            ${isCardRedeem ? 'Tukar Kartu Fisik' : formatRupiah(item.nominal ?? 0)}
+      container.innerHTML =
+        filteredGroups
+          .map(
+            (group) => `
+              <section class="space-y-2">
+                <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-neutral-500)] px-1">${escapeHtml(group.bulan || formatBulanTahun(group.items[0]?.tanggal ?? new Date()))}</h2>
+                <div class="card-surface divide-y divide-[var(--color-neutral-100)]">
+                  ${group.items
+                    .map((item) => {
+                      const isPakai = item.jenis === 'pakai_poin' || activeTab === 'pakai';
+                      const isCardRedeem = item.sumber === 'kartu_fisik';
+                      if (isPakai) {
+                        return `
+                          <div class="p-4 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                              <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>
+                              </span>
+                              <div class="min-w-0">
+                                <div class="text-xs font-semibold text-[var(--color-neutral-900)]">${isCardRedeem ? 'Tukar Kartu Fisik' : 'Pakai poin'}</div>
+                                <div class="text-[11px] text-[var(--color-neutral-500)]">${formatTanggal(item.tanggal)}</div>
+                              </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                              <div class="text-xs font-semibold font-mono-tabular text-[var(--color-neutral-900)]">${item.potongan_rupiah > 0 ? `−${formatRupiah(item.potongan_rupiah)}` : 'Kartu Fisik'}</div>
+                              <div class="text-[11px] font-semibold text-[var(--color-danger-600)]">−${item.poin_dipakai} poin</div>
+                            </div>
                           </div>
-                          <div class="text-xs text-[var(--color-neutral-500)]">
-                            ${formatTanggal(item.tanggal)}${item.metode ? ` · ${item.metode.toUpperCase()}` : ''}
-                            ${item.potongan_rupiah > 0 ? ` · Potongan ${formatRupiah(item.potongan_rupiah)}` : ''}
+                        `;
+                      }
+                      return `
+                        <div class="p-4 flex items-center justify-between gap-3">
+                          <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-8 h-8 rounded-lg bg-[var(--color-primary-50)] text-[var(--color-primary-600)] flex items-center justify-center shrink-0">
+                              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
+                            </span>
+                            <div class="min-w-0">
+                              <div class="text-xs font-semibold text-[var(--color-neutral-900)]">Transaksi</div>
+                              <div class="text-[11px] text-[var(--color-neutral-500)]">${formatTanggal(item.tanggal)}${item.metode ? ` · ${item.metode.toUpperCase()}` : ''}</div>
+                            </div>
+                          </div>
+                          <div class="text-right shrink-0">
+                            <div class="text-xs font-semibold font-mono-tabular text-[var(--color-neutral-900)]">${formatRupiah(item.nominal ?? 0)}</div>
+                            <div class="text-[11px] font-semibold text-[var(--color-success-700)]">+${item.poin_didapat ?? 0} poin</div>
                           </div>
                         </div>
-                        <div class="text-right space-y-1 shrink-0">
-                          ${
-                            item.poin_didapat
-                              ? `<div class="badge-pill bg-[var(--color-success-100)] text-[var(--color-success-700)]">+${item.poin_didapat} poin</div>`
-                              : ''
-                          }
-                          ${
-                            item.poin_dipakai > 0
-                              ? `<div class="badge-pill bg-[var(--color-amber-100)] text-[var(--color-amber-700)]">${formatPoin(-item.poin_dipakai)}</div>`
-                              : ''
-                          }
-                        </div>
-                      </div>
-                    `;
-                  })
-                  .join('')}
-              </div>
-            </section>
-          `
-        )
-        .join('');
-    } catch (err) {
-      if (err instanceof ApiClientError && err.status === 401) {
-        navigate('/masuk', true);
-      }
-    }
-  };
+                      `;
+                    })
+                    .join('')}
+                </div>
+              </section>
+            `
+          )
+          .join('') +
+        `<p class="text-center text-[11px] text-[var(--color-neutral-500)] pt-1">Poin hangus 365 hari setelah transaksi.</p>`;
+    };
 
-  await loadAndRender();
+    renderGroups();
+
+    app.querySelectorAll<HTMLElement>('[data-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.getAttribute('data-filter');
+        if (next === 'semua' || next === 'transaksi' || next === 'pakai') {
+          activeTab = next;
+          app.querySelectorAll('[data-filter]').forEach((b) => b.classList.toggle('is-active', b === btn));
+          if (segWrap) syncSegmentedThumb(segWrap, '.segmented-thumb');
+          renderGroups();
+        }
+      });
+    });
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 401) {
+      navigate('/masuk', true);
+    }
+  }
 }
 
 /**
  * C5 Akun
  */
 export async function renderCustomerAccount(app: HTMLElement): Promise<void> {
-  let pwaPlatform: 'ios' | 'android' = 'android';
+  const showToast = (text: string) => {
+    app.querySelector('#c5-toast')?.remove();
+    const toast = document.createElement('div');
+    toast.id = 'c5-toast';
+    toast.className =
+      'fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-[var(--color-neutral-900)] text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xl flex items-center gap-2 transition-opacity duration-200';
+    toast.innerHTML = `<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>${escapeHtml(text)}</span>`;
+    app.appendChild(toast);
+    setTimeout(() => {
+      toast.classList.add('opacity-0');
+      setTimeout(() => toast.remove(), 200);
+    }, 2000);
+  };
 
-  const render = (member?: { nama: string; kode: string }) => {
-    app.innerHTML = `
-      <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${pageBgStyle()}">
-        <div class="w-full max-w-[390px] space-y-5">
-          <header class="pt-2">
-            <h1 class="text-2xl font-bold tracking-tight">Akun</h1>
-          </header>
-
-          <section class="card-surface p-5 flex items-center justify-between">
-            <div>
-              <div class="text-base font-semibold">${escapeHtml(member?.nama ?? 'Member Zapatocare')}</div>
-              <div class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(member?.kode ?? '')}</div>
-            </div>
-            <span class="badge-pill bg-[var(--color-success-100)] text-[var(--color-success-700)]">Aktif</span>
-          </section>
-
-          <form id="c5-pin-form" class="card-surface p-5 space-y-4">
-            <h2 class="text-sm font-semibold">Ubah PIN</h2>
-            ${renderPinBoxesHtml('c5-pin-lama', 'PIN Lama (6 digit)')}
-            ${renderPinBoxesHtml('c5-pin-baru', 'PIN Baru (6 digit)')}
-            <p id="c5-pin-msg" class="hidden text-xs font-medium"></p>
-            <button id="c5-pin-submit" type="submit" class="btn-pill btn-secondary w-full">Simpan PIN Baru</button>
-          </form>
-
-          <section class="card-surface p-5 space-y-3">
-            <h2 class="text-sm font-semibold">Pasang di Layar Utama</h2>
-            <div class="segmented-control w-full">
-              <button type="button" data-pwa="android" class="segmented-item flex-1 ${pwaPlatform === 'android' ? 'is-active' : ''}">Android</button>
-              <button type="button" data-pwa="ios" class="segmented-item flex-1 ${pwaPlatform === 'ios' ? 'is-active' : ''}">iPhone (Safari)</button>
-            </div>
-            <p class="text-xs text-[var(--color-neutral-600)] leading-relaxed">
-              ${
-                pwaPlatform === 'android'
-                  ? 'Buka menu titik tiga di Chrome, lalu pilih <strong>Tambahkan ke layar utama</strong> (Add to Home screen).'
-                  : 'Tekan tombol <strong>Bagikan (Share)</strong> di Safari, lalu gulir dan pilih <strong>Tambahkan ke Layar Utama</strong>.'
-              }
-            </p>
-          </section>
-
-          <button id="c5-logout-open" type="button" class="btn-pill btn-danger w-full">Keluar dari Akun</button>
-        </div>
-
-        <div id="c5-logout-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-5">
-          <div class="card-surface p-6 max-w-xs w-full space-y-4">
-            <h3 class="text-base font-semibold">Keluar dari akun?</h3>
-            <p class="text-xs text-[var(--color-neutral-600)]">Kamu perlu memasukkan kode member dan PIN lagi untuk membuka kartu.</p>
-            <div class="flex gap-2">
-              <button id="c5-logout-cancel" type="button" class="btn-pill btn-ghost flex-1">Batal</button>
-              <button id="c5-logout-confirm" type="button" class="btn-pill btn-danger flex-1">Keluar</button>
-            </div>
-          </div>
-        </div>
-
-        ${renderCustomerTabBar('akun')}
-      </main>
-    `;
-
-    bindNavButtons(app);
-    const oldInput = wirePinBoxes(app, 'c5-pin-lama');
-    const newInput = wirePinBoxes(app, 'c5-pin-baru');
-    const msgEl = app.querySelector<HTMLElement>('#c5-pin-msg');
-    const pinBtn = app.querySelector<HTMLButtonElement>('#c5-pin-submit');
-
-    app.querySelectorAll<HTMLElement>('[data-pwa]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const next = el.getAttribute('data-pwa');
-        if (next === 'ios' || next === 'android') {
-          pwaPlatform = next;
-          render(member);
-        }
-      });
-    });
-
-    app.querySelector('#c5-pin-form')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!oldInput || !newInput || !msgEl || !pinBtn) return;
-
-      if (!/^\d{6}$/.test(oldInput.value) || !/^\d{6}$/.test(newInput.value)) {
-        msgEl.textContent = 'PIN lama dan PIN baru harus 6 digit angka.';
-        msgEl.className = 'text-xs font-medium text-[var(--color-danger-600)]';
-        return;
-      }
-
-      pinBtn.disabled = true;
-      pinBtn.textContent = 'Menyimpan...';
-      try {
-        await apiRequest('/api/pelanggan/ubah-pin', {
-          method: 'POST',
-          body: { pin_lama: oldInput.value, pin_baru: newInput.value },
-        });
-        oldInput.value = '';
-        newInput.value = '';
-        wirePinBoxes(app, 'c5-pin-lama');
-        wirePinBoxes(app, 'c5-pin-baru');
-        msgEl.textContent = 'PIN berhasil diperbarui.';
-        msgEl.className = 'text-xs font-medium text-[var(--color-success-700)]';
-      } catch (err) {
-        msgEl.textContent = err instanceof Error ? err.message : 'Gagal memperbarui PIN.';
-        msgEl.className = 'text-xs font-medium text-[var(--color-danger-600)]';
-      } finally {
-        pinBtn.disabled = false;
-        pinBtn.textContent = 'Simpan PIN Baru';
-      }
-    });
-
-    const modal = app.querySelector('#c5-logout-modal');
-    app.querySelector('#c5-logout-open')?.addEventListener('click', () => modal?.classList.remove('hidden'));
-    app.querySelector('#c5-logout-cancel')?.addEventListener('click', () => modal?.classList.add('hidden'));
-    app.querySelector('#c5-logout-confirm')?.addEventListener('click', async () => {
-      await apiRequest('/api/pelanggan/keluar', { method: 'POST' });
-      navigate('/masuk', true);
-    });
+  let memberData: { nama: string; kode: string; status?: string } = {
+    nama: 'Member ZapatoCare',
+    kode: '',
+    status: 'aktif',
   };
 
   try {
     const kartu = await apiRequest<KartuResponse>('/api/pelanggan/kartu');
-    render({ nama: kartu.nama, kode: kartu.kode });
+    memberData = { nama: kartu.nama, kode: kartu.kode, status: kartu.status };
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 401) {
       navigate('/masuk', true);
       return;
     }
-    render();
   }
+
+  app.innerHTML = `
+    <main class="min-h-screen px-5 pt-8 pb-28 flex justify-center" style="${pageBgStyle()}">
+      <div class="w-full max-w-[390px] space-y-6">
+        <header class="flex items-center justify-between">
+          <button type="button" data-nav="/kartu" aria-label="Kembali" class="w-9 h-9 rounded-full hover:bg-[var(--color-neutral-100)] flex items-center justify-center text-[var(--color-neutral-700)] cursor-pointer">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <h1 class="text-sm font-bold text-[var(--color-neutral-900)]">Akun</h1>
+          <span class="w-9"></span>
+        </header>
+
+        <section class="text-center space-y-2 pt-2">
+          <div class="w-16 h-16 mx-auto rounded-full bg-[var(--color-primary-600)] text-white text-2xl font-bold flex items-center justify-center shadow-md">
+            ${escapeHtml(memberData.nama.charAt(0).toUpperCase())}
+          </div>
+          <div>
+            <div class="text-lg font-bold text-[var(--color-neutral-900)]">${escapeHtml(memberData.nama)}</div>
+            <div class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(memberData.kode)}</div>
+          </div>
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--color-success-50)] text-[var(--color-success-700)]">
+              <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-success-600)]"></span>
+              ${memberData.status === 'nonaktif' ? 'Nonaktif' : 'Aktif'}
+            </span>
+          </div>
+        </section>
+
+        <section class="card-surface divide-y divide-[var(--color-neutral-100)] overflow-hidden">
+          <button id="c5-open-pin" type="button" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--color-neutral-50)] transition-colors cursor-pointer">
+            <span class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-full bg-[var(--color-primary-50)] text-[var(--color-primary-600)] flex items-center justify-center shrink-0">
+                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+              </span>
+              <span class="text-sm font-semibold text-[var(--color-neutral-900)]">Ubah PIN</span>
+            </span>
+            <svg viewBox="0 0 24 24" class="w-4 h-4 text-[var(--color-neutral-400)]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+
+          <button id="c5-open-pwa" type="button" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--color-neutral-50)] transition-colors cursor-pointer">
+            <span class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-full bg-[var(--color-primary-50)] text-[var(--color-primary-600)] flex items-center justify-center shrink-0">
+                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+              </span>
+              <span>
+                <span class="block text-sm font-semibold text-[var(--color-neutral-900)]">Pasang di Layar Utama</span>
+                <span class="block text-[11px] text-[var(--color-neutral-500)]">Buka seperti aplikasi</span>
+              </span>
+            </span>
+            <svg viewBox="0 0 24 24" class="w-4 h-4 text-[var(--color-neutral-400)]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+
+          <button id="c5-logout-open" type="button" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-red-50/70 transition-colors cursor-pointer">
+            <span class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-full bg-red-50 text-[var(--color-danger-600)] flex items-center justify-center shrink-0">
+                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              </span>
+              <span class="text-sm font-semibold text-[var(--color-danger-600)]">Keluar</span>
+            </span>
+            <svg viewBox="0 0 24 24" class="w-4 h-4 text-[var(--color-neutral-400)]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </section>
+
+        <p class="text-center text-[11px] text-[var(--color-neutral-400)]">ZapatoCare Member - Versi 1.0</p>
+      </div>
+    </main>
+  `;
+
+  bindNavButtons(app);
+
+  app.querySelector('#c5-open-pwa')?.addEventListener('click', () => {
+    openDraggableBottomSheet(app, (body, close) => {
+      let platform: 'ios' | 'android' = 'ios';
+      body.className = 'space-y-4 pt-1';
+      body.innerHTML = `
+        <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Pasang di layar utama</h3>
+        <div class="segmented-control w-full" id="c5-pwa-seg">
+          <div class="segmented-thumb"></div>
+          <button type="button" data-pwa="ios" class="segmented-item flex-1 text-center is-active">iPhone</button>
+          <button type="button" data-pwa="android" class="segmented-item flex-1 text-center">Android</button>
+        </div>
+        <ol id="c5-pwa-steps" class="space-y-2.5 text-xs text-[var(--color-neutral-700)]"></ol>
+        <button id="c5-pwa-ok" type="button" class="btn-pill btn-primary w-full font-semibold">Mengerti</button>
+      `;
+      const stepsEl = body.querySelector('#c5-pwa-steps')!;
+      const seg = body.querySelector<HTMLElement>('#c5-pwa-seg')!;
+      const renderSteps = () => {
+        const items =
+          platform === 'ios'
+            ? [
+                'Buka halaman ini <strong>di Safari</strong>',
+                'Ketuk ikon <strong>Bagikan</strong>',
+                'Pilih <strong>Tambahkan ke Layar Utama</strong>',
+              ]
+            : [
+                'Buka halaman ini <strong>di Chrome</strong>',
+                'Ketuk ikon <strong>menu (tiga titik)</strong>',
+                'Pilih <strong>Tambahkan ke Layar Utama</strong>',
+              ];
+        stepsEl.innerHTML = items
+          .map(
+            (text, idx) => `
+              <li class="flex items-center gap-3">
+                <span class="w-6 h-6 rounded-full bg-[var(--color-primary-50)] text-[var(--color-primary-700)] text-[11px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                <span>${text}</span>
+              </li>
+            `
+          )
+          .join('');
+      };
+      renderSteps();
+      requestAnimationFrame(() => syncSegmentedThumb(seg, '.segmented-thumb'));
+      body.querySelectorAll<HTMLElement>('[data-pwa]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          platform = btn.dataset.pwa as 'ios' | 'android';
+          body.querySelectorAll('[data-pwa]').forEach((b) => b.classList.toggle('is-active', b === btn));
+          syncSegmentedThumb(seg, '.segmented-thumb');
+          renderSteps();
+        });
+      });
+      body.querySelector('#c5-pwa-ok')?.addEventListener('click', close);
+    });
+  });
+
+  app.querySelector('#c5-open-pin')?.addEventListener('click', () => {
+    openDraggableBottomSheet(app, (body, close) => {
+      let pinLama = '';
+      const isWeakPin = (p: string) =>
+        p === pinLama ||
+        '0123456789'.includes(p) ||
+        '9876543210'.includes(p) ||
+        new Set(p.split('')).size === 1;
+
+      const renderStep1 = (errorMsg?: string) => {
+        body.className = 'space-y-4 pt-1';
+        body.innerHTML = `
+          <div>
+            <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Masukkan PIN lama</h3>
+            <p class="text-xs text-[var(--color-neutral-500)] mt-1">Verifikasi PIN saat ini sebelum membuat PIN baru.</p>
+          </div>
+          ${renderPinBoxesHtml('c5-pm-lama', 'PIN lama')}
+          <p id="c5-pm1-err" class="${errorMsg ? '' : 'hidden'} text-xs font-medium text-[var(--color-danger-600)]">${escapeHtml(errorMsg ?? '')}</p>
+          <div class="space-y-2 pt-1">
+            <button id="c5-pm-next" type="button" class="btn-pill btn-primary w-full font-semibold" disabled>Lanjut</button>
+            <button id="c5-pm-cancel" type="button" class="btn-pill btn-ghost w-full">Batal</button>
+          </div>
+        `;
+        body.querySelector('#c5-pm-cancel')?.addEventListener('click', close);
+        const nextBtn = body.querySelector<HTMLButtonElement>('#c5-pm-next')!;
+        const err1El = body.querySelector<HTMLElement>('#c5-pm1-err')!;
+        const oldInput = wirePinBoxes(body, 'c5-pm-lama', (val) => {
+          nextBtn.disabled = val.length !== 6;
+        });
+        if (errorMsg) {
+          body.querySelectorAll('[data-pin-box]').forEach((b) => b.classList.add('border-[var(--color-danger-500)]'));
+        }
+        nextBtn.addEventListener('click', async () => {
+          const val = oldInput?.value ?? '';
+          if (val.length !== 6) return;
+          nextBtn.disabled = true;
+          nextBtn.textContent = 'Memverifikasi...';
+          try {
+            await apiRequest('/api/pelanggan/masuk', {
+              method: 'POST',
+              body: { kode: memberData.kode, pin: val },
+            });
+            pinLama = val;
+            renderStep2();
+          } catch (err) {
+            const msg = err instanceof ApiClientError && err.status === 401
+              ? 'PIN lama salah. Coba lagi.'
+              : err instanceof Error
+                ? err.message
+                : 'PIN lama salah.';
+            err1El.textContent = msg;
+            err1El.classList.remove('hidden');
+            body.querySelectorAll('[data-pin-box]').forEach((b) => b.classList.add('border-[var(--color-danger-500)]'));
+            nextBtn.disabled = false;
+            nextBtn.textContent = 'Lanjut';
+          }
+        });
+      };
+
+      const renderStep2 = () => {
+        body.className = 'space-y-4 pt-1';
+        body.innerHTML = `
+          <div>
+            <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Buat PIN baru</h3>
+            <p class="text-xs text-[var(--color-neutral-500)] mt-1">PIN lama terverifikasi. Masukkan PIN 6 digit yang baru.</p>
+          </div>
+          <div class="space-y-3">
+            <div>
+              ${renderPinBoxesHtml('c5-pm-baru', 'PIN baru')}
+              <p id="c5-pm2-err1" class="hidden text-[11px] font-medium text-[var(--color-danger-600)] mt-1"></p>
+            </div>
+            <div>
+              ${renderPinBoxesHtml('c5-pm-ulang', 'Ulangi PIN baru')}
+              <p id="c5-pm2-err2" class="hidden text-[11px] font-medium text-[var(--color-danger-600)] mt-1">PIN tidak sama.</p>
+            </div>
+          </div>
+          <div class="rounded-[var(--radius-md)] bg-[var(--color-primary-50)] text-[var(--color-primary-800)] px-3.5 py-2.5 text-[11px] flex items-center gap-2">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 text-[var(--color-primary-600)]" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span>Hindari tanggal lahir atau angka berurutan.</span>
+          </div>
+          <button id="c5-pm-save" type="button" class="btn-pill btn-primary w-full font-semibold" disabled>Simpan PIN</button>
+        `;
+        const saveBtn = body.querySelector<HTMLButtonElement>('#c5-pm-save')!;
+        const err1 = body.querySelector<HTMLElement>('#c5-pm2-err1')!;
+        const err2 = body.querySelector<HTMLElement>('#c5-pm2-err2')!;
+        let v1 = '';
+        let v2 = '';
+
+        const validate = () => {
+          const weak = v1.length === 6 && isWeakPin(v1);
+          const mismatch = v2.length === 6 && v1.length === 6 && v1 !== v2;
+          err1.textContent = 'PIN baru tidak boleh sama dengan PIN lama atau angka berurutan.';
+          err1.classList.toggle('hidden', !weak);
+          err2.classList.toggle('hidden', !mismatch);
+          saveBtn.disabled = !(v1.length === 6 && v2.length === 6 && !weak && !mismatch);
+        };
+
+        wirePinBoxes(body, 'c5-pm-baru', (val) => {
+          v1 = val;
+          validate();
+        });
+        wirePinBoxes(body, 'c5-pm-ulang', (val) => {
+          v2 = val;
+          validate();
+        });
+
+        saveBtn.addEventListener('click', async () => {
+          saveBtn.disabled = true;
+          try {
+            await apiRequest('/api/pelanggan/ubah-pin', {
+              method: 'POST',
+              body: { pin_lama: pinLama, pin_baru: v1 },
+            });
+            close();
+            showToast('PIN diperbarui');
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Gagal mengubah PIN.';
+            if (err instanceof ApiClientError && err.status === 401) {
+              renderStep1(msg);
+            } else {
+              err1.textContent = msg;
+              err1.classList.remove('hidden');
+              saveBtn.disabled = false;
+            }
+          }
+        });
+      };
+
+      renderStep1();
+    });
+  });
+
+  app.querySelector('#c5-logout-open')?.addEventListener('click', () => {
+    openDraggableBottomSheet(app, (body, close) => {
+      body.className = 'space-y-4 pt-1';
+      body.innerHTML = `
+        <div>
+          <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Keluar dari akun?</h3>
+          <p class="text-xs text-[var(--color-neutral-600)] mt-1">Kamu perlu memasukkan PIN lagi untuk masuk.</p>
+        </div>
+        <div class="space-y-2 pt-1">
+          <button id="c5-logout-confirm" type="button" class="btn-pill bg-[var(--color-danger-600)] hover:bg-[var(--color-danger-700)] text-white w-full font-semibold">Keluar</button>
+          <button id="c5-logout-cancel" type="button" class="btn-pill btn-ghost w-full">Batal</button>
+        </div>
+      `;
+      body.querySelector('#c5-logout-cancel')?.addEventListener('click', close);
+      body.querySelector('#c5-logout-confirm')?.addEventListener('click', async () => {
+        await apiRequest('/api/pelanggan/keluar', { method: 'POST' });
+        close();
+        navigate('/masuk', true);
+      });
+    });
+  });
 }

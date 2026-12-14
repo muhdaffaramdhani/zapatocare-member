@@ -1,7 +1,7 @@
 /* Komponen & Utilitas Dasar — Mengacu Figma ZapatoCare-Member */
 
 .font-mono-tabular {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 
@@ -52,6 +52,34 @@
   background-position: center;
   opacity: 0.28;
   pointer-events: none;
+}
+
+/* 3D Flip Member Card */
+.card-flip-scene {
+  perspective: 1200px;
+}
+
+.card-flip-inner {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+}
+
+.card-flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.card-flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-flip-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
 }
 
 .btn-pill {
@@ -112,6 +140,7 @@
 }
 
 .segmented-control {
+  position: relative;
   display: inline-flex;
   padding: 4px;
   border-radius: var(--radius-full);
@@ -119,7 +148,23 @@
   border: 1px solid var(--color-neutral-100);
 }
 
+.segmented-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-0);
+  box-shadow: var(--elevation-1);
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
 .segmented-item {
+  position: relative;
+  z-index: 1;
   min-height: 36px;
   padding: 6px 16px;
   border-radius: var(--radius-full);
@@ -127,13 +172,12 @@
   font-weight: 600;
   color: var(--color-neutral-600);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: color 0.2s ease;
+  white-space: nowrap;
 }
 
 .segmented-item.is-active {
-  background: var(--color-neutral-0);
   color: var(--color-neutral-900);
-  box-shadow: var(--elevation-1);
 }
 
 .badge-pill {

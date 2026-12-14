@@ -94,5 +94,5 @@ export function formatBulanTahun(input: string | Date): string {
  * Membuat template pesan pengingat WhatsApp siap salin.
  */
 export function formatPesanPengingat(nama: string, poin: number): string {
-  return `Halo kak ${nama}, sudah lebih dari 2 bulan sepatumu belum dirawat di Zapatocare. Yuk kembali, poin member kakak masih aktif ${formatPoin(poin)}.`;
+  return `Halo kak ${nama}, sudah lebih dari 2 bulan sepatumu belum dirawat di ZapatoCare. Yuk kembali, poin member kakak masih aktif ${formatPoin(poin)}.`;
 }

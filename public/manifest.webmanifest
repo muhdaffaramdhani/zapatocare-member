@@ -1,7 +1,7 @@
 {
-  "name": "Zapatocare Member",
-  "short_name": "Zapatocare",
-  "description": "Platform member digital berbasis QR dan poin Zapatocare",
+  "name": "ZapatoCare Member",
+  "short_name": "ZapatoCare",
+  "description": "Platform member digital berbasis QR dan poin ZapatoCare",
   "start_url": "/masuk",
   "scope": "/",
   "display": "standalone",
