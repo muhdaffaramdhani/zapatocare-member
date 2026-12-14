@@ -585,7 +585,7 @@ function openDesktopCreateMemberModal(app: HTMLElement, onCreated: () => void): 
       const displayLink = `${window.location.host}${created.link_kartu}`;
 
       const box = modal.querySelector<HTMLElement>('#d7-box')!;
-      box.className = 'card-surface p-7 w-[460px] max-w-full space-y-5 shadow-2xl';
+      box.className = 'card-surface p-7 w-[500px] max-w-full space-y-5 shadow-2xl';
       box.innerHTML = `
         <div class="text-center space-y-2">
           <div class="w-13 h-13 mx-auto rounded-full bg-[var(--color-primary-600)] text-white flex items-center justify-center shadow-md">
@@ -595,7 +595,7 @@ function openDesktopCreateMemberModal(app: HTMLElement, onCreated: () => void): 
           <p class="text-xs text-[var(--color-neutral-500)]">Bagikan kartu dan link ini ke pelanggan.</p>
         </div>
 
-        <div class="member-card-hero p-5 space-y-4">
+        <div class="member-card-hero aspect-[856/540] p-5 flex flex-col justify-between">
           <div class="relative z-10 flex items-center justify-between">
             <div class="flex items-center gap-2">
               <img src="/assets/logo.png" alt="ZapatoCare" class="w-6 h-6 rounded-full bg-white p-0.5" />
@@ -603,8 +603,8 @@ function openDesktopCreateMemberModal(app: HTMLElement, onCreated: () => void): 
             </div>
             <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wider bg-white/15 border border-white/25 text-white uppercase">MEMBER</span>
           </div>
-          <div class="relative z-10 flex items-end justify-between gap-3 pt-1">
-            <div class="space-y-2.5">
+          <div class="relative z-10 flex items-end justify-between gap-3">
+            <div class="space-y-2">
               <div>
                 <div class="text-lg font-bold leading-tight text-white">${escapeHtml(created.nama)}</div>
                 <div class="text-xs font-mono-tabular text-white/80 tracking-wider mt-0.5">${escapeHtml(created.kode)}</div>
@@ -627,15 +627,15 @@ function openDesktopCreateMemberModal(app: HTMLElement, onCreated: () => void): 
         </div>
 
         <div class="flex items-center justify-center gap-2.5 pt-1">
-          <button id="d7-copy" type="button" class="btn-pill btn-primary px-4 text-xs font-semibold flex items-center gap-1.5">
-            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <button id="d7-copy" type="button" class="btn-pill btn-primary px-4 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
+            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             <span>Salin link</span>
           </button>
-          <button id="d7-dl" type="button" class="btn-pill btn-ghost px-4 text-xs font-semibold flex items-center gap-1.5">
-            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <button id="d7-dl" type="button" class="btn-pill btn-ghost px-4 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
+            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Unduh gambar kartu
           </button>
-          <button id="d7-done" type="button" class="px-3 py-2 text-xs font-semibold text-[var(--color-primary-600)] hover:underline cursor-pointer">Selesai</button>
+          <button id="d7-done" type="button" class="px-3 py-2 text-xs font-semibold text-[var(--color-primary-600)] hover:underline cursor-pointer whitespace-nowrap shrink-0">Selesai</button>
         </div>
       `;
 
