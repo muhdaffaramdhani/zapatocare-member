@@ -1328,33 +1328,58 @@ export async function renderOwnerReminders(app: HTMLElement): Promise<void> {
 
   try {
     const res = await apiRequest<PengingatResponse>('/api/pengingat');
+    const savedTpl =
+      localStorage.getItem('zapatocare_reminder_template') ||
+      'Halo kak {nama}, sudah lebih dari 2 bulan sepatumu belum dirawat di ZapatoCare. Yuk kembali, poin member kakak masih aktif {poin} poin.';
+    const formatMsg = (nama: string, poin: number) =>
+      savedTpl.replace(/\{nama\}/g, nama).replace(/\{poin\}/g, String(poin));
+
     app.innerHTML = `
       <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
         <div class="w-full max-w-[390px] space-y-4">
-          <header>
+          <header class="space-y-0.5">
             <h1 class="text-2xl font-bold tracking-tight">Pengingat</h1>
-            <p class="text-xs text-[var(--color-neutral-500)]">Member aktif yang belum berkunjung &gt; ${res.batas_pengingat_hari} hari.</p>
+            <p class="text-xs text-[var(--color-neutral-500)]">Member yang lebih dari ${res.batas_pengingat_hari} hari belum order.</p>
           </header>
 
           ${
             res.items.length === 0
-              ? `<div class="card-surface p-6 text-center text-xs text-[var(--color-neutral-500)]">Semua member masih aktif berkunjung.</div>`
+              ? `<div class="py-16 text-center space-y-2.5">
+                  <div class="w-11 h-11 mx-auto rounded-full bg-[var(--color-primary-50)] text-[var(--color-primary-600)] flex items-center justify-center">
+                    <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+                  </div>
+                  <p class="text-sm font-bold text-[var(--color-neutral-900)]">Semua member aktif</p>
+                  <p class="text-xs text-[var(--color-neutral-500)]">Tidak ada member yang perlu diingatkan.</p>
+                </div>`
               : `<div class="space-y-3">
                   ${res.items
-                    .map(
-                      (m) => `
-                        <div class="card-surface p-4 space-y-2.5">
-                          <div class="flex items-center justify-between">
-                            <div>
-                              <div class="text-sm font-semibold">${escapeHtml(m.nama)}</div>
-                              <div class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(m.kode)} · ${m.hari_sejak_order ?? 0} hari lalu · ${formatPoin(m.poin_aktif)}</div>
+                    .map((m) => {
+                      const pesanText = formatMsg(m.nama, m.poin_aktif);
+                      return `
+                        <div class="card-surface p-4 space-y-3">
+                          <div class="flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                              <span class="w-9 h-9 rounded-full bg-[var(--color-primary-600)] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                                ${escapeHtml(m.nama.charAt(0).toUpperCase())}
+                              </span>
+                              <div class="min-w-0">
+                                <div class="text-sm font-bold text-[var(--color-neutral-900)] truncate">${escapeHtml(m.nama)}</div>
+                                <div class="text-[11px] text-[var(--color-neutral-500)]">Order terakhir ${m.order_terakhir ? formatTanggal(m.order_terakhir) : '—'}</div>
+                              </div>
                             </div>
-                            <button type="button" data-copy="${escapeHtml(m.pesan)}" class="btn-pill btn-secondary !min-h-[36px] !px-3.5 text-xs">Salin pesan</button>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--color-primary-50)] text-[var(--color-primary-700)] whitespace-nowrap shrink-0">
+                              <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-primary-600)]"></span>
+                              ${m.hari_sejak_order ?? 0} hari
+                            </span>
                           </div>
-                          <p class="text-xs text-[var(--color-neutral-600)] bg-[var(--color-neutral-50)] p-2.5 rounded-[var(--radius-md)]">${escapeHtml(m.pesan)}</p>
+                          <p class="text-xs leading-relaxed text-[var(--color-neutral-700)] bg-[var(--color-neutral-50)] p-3 rounded-[var(--radius-md)]">${escapeHtml(pesanText)}</p>
+                          <button type="button" data-copy="${escapeHtml(pesanText)}" class="btn-pill btn-primary w-full !min-h-[40px] text-xs font-semibold flex items-center justify-center gap-2">
+                            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            <span>Salin pesan</span>
+                          </button>
                         </div>
-                      `
-                    )
+                      `;
+                    })
                     .join('')}
                 </div>`
           }
@@ -1368,10 +1393,16 @@ export async function renderOwnerReminders(app: HTMLElement): Promise<void> {
         const msg = btn.getAttribute('data-copy');
         if (!msg) return;
         await navigator.clipboard.writeText(msg);
-        btn.textContent = 'Tersalin!';
+        const origHtml = btn.innerHTML;
+        btn.className =
+          'btn-pill btn-ghost w-full !min-h-[40px] text-xs font-semibold flex items-center justify-center gap-2 text-[var(--color-neutral-800)]';
+        btn.innerHTML = `<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Tersalin</span>`;
+        showMobileToast('Pesan disalin');
         setTimeout(() => {
-          btn.textContent = 'Salin pesan';
-        }, 1500);
+          btn.className =
+            'btn-pill btn-primary w-full !min-h-[40px] text-xs font-semibold flex items-center justify-center gap-2';
+          btn.innerHTML = origHtml;
+        }, 1800);
       });
     });
   } catch (err) {
