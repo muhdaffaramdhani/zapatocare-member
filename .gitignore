@@ -5,5 +5,4 @@ dist/
 .vercel/
 docs/
 specs/
-tests/screenshots/
 .vercel
