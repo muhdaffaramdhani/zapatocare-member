@@ -20,7 +20,7 @@ export interface RouteMatch {
 
 export function matchRoute(fullUrl: string = window.location.pathname + window.location.search): RouteMatch {
   const url = new URL(fullUrl, window.location.origin);
-  const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  let pathname = url.pathname.replace(/\/+$/, '') || '/';
   const query = url.searchParams;
 
   if (pathname === '/' || pathname === '/masuk') {
@@ -35,29 +35,35 @@ export function matchRoute(fullUrl: string = window.location.pathname + window.l
   if (pathname === '/akun') {
     return { name: 'customer-akun', params: {}, query, pathname };
   }
-  if (pathname === '/owner/masuk') {
+  if (pathname === '/owner' || pathname.startsWith('/owner/')) {
+    const adminPath = pathname.replace(/^\/owner/, '/admin');
+    window.history.replaceState(null, '', `${adminPath}${window.location.search}`);
+    pathname = adminPath;
+  }
+
+  if (pathname === '/admin/masuk') {
     return { name: 'owner-login', params: {}, query, pathname };
   }
-  if (pathname === '/owner') {
+  if (pathname === '/admin') {
     return { name: 'owner-home', params: {}, query, pathname };
   }
-  if (pathname === '/owner/scan') {
+  if (pathname === '/admin/scan') {
     return { name: 'owner-scan', params: {}, query, pathname };
   }
-  if (pathname === '/owner/member') {
+  if (pathname === '/admin/member') {
     return { name: 'owner-members', params: {}, query, pathname };
   }
-  if (pathname === '/owner/member/baru') {
+  if (pathname === '/admin/member/baru') {
     return { name: 'owner-member-new', params: {}, query, pathname };
   }
-  if (pathname === '/owner/pengingat') {
+  if (pathname === '/admin/pengingat') {
     return { name: 'owner-pengingat', params: {}, query, pathname };
   }
-  if (pathname === '/owner/pengaturan') {
+  if (pathname === '/admin/pengaturan') {
     return { name: 'owner-pengaturan', params: {}, query, pathname };
   }
 
-  const memberMatch = pathname.match(/^\/owner\/member\/([^/]+)$/);
+  const memberMatch = pathname.match(/^\/admin\/member\/([^/]+)$/);
   if (memberMatch) {
     return {
       name: 'owner-member-detail',
@@ -67,7 +73,7 @@ export function matchRoute(fullUrl: string = window.location.pathname + window.l
     };
   }
 
-  const txMatch = pathname.match(/^\/owner\/transaksi\/([^/]+)$/);
+  const txMatch = pathname.match(/^\/admin\/transaksi\/([^/]+)$/);
   if (txMatch) {
     return {
       name: 'owner-transaksi',

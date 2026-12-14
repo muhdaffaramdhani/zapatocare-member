@@ -20,10 +20,10 @@ export function getTimeGreeting(): string {
 export function renderLogoLockup(subtitle = 'Sneaker & shoe laundry'): string {
   return `
     <div class="flex items-center gap-3">
-      <img src="/assets/logo.png" alt="Zapatocare" class="w-10 h-10 rounded-full object-cover shrink-0" />
+      <img src="/assets/logo.png" alt="ZapatoCare" class="w-10 h-10 rounded-full object-cover shrink-0" />
       <div class="leading-tight">
         <div class="text-base font-semibold tracking-tight">
-          <span class="text-[var(--color-neutral-900)]">Zapato</span><span class="text-[var(--color-primary-500)]">care</span>
+          <span class="text-[var(--color-neutral-900)]">Zapato</span><span class="text-[var(--color-primary-500)]">Care</span>
         </div>
         <div class="text-xs font-medium text-[var(--color-primary-600)]">${escapeHtml(subtitle)}</div>
       </div>
@@ -31,46 +31,45 @@ export function renderLogoLockup(subtitle = 'Sneaker & shoe laundry'): string {
   `;
 }
 
+let lastCustomerTab: 'kartu' | 'riwayat' | null = null;
+
 export function renderCustomerTabBar(active: 'kartu' | 'riwayat' | 'akun'): string {
-  const items: Array<{ id: 'kartu' | 'riwayat' | 'akun'; label: string; path: string; icon: string }> = [
+  const activeTab: 'kartu' | 'riwayat' = active === 'riwayat' ? 'riwayat' : 'kartu';
+  const items: Array<{ id: 'kartu' | 'riwayat'; label: string; path: string; icon: string }> = [
     {
       id: 'kartu',
-      label: 'Kartu',
+      label: 'Kartu Member',
       path: '/kartu',
-      icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg>`,
+      icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg>`,
     },
     {
       id: 'riwayat',
       label: 'Riwayat',
       path: '/riwayat',
-      icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>`,
-    },
-    {
-      id: 'akun',
-      label: 'Akun',
-      path: '/akun',
-      icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 14.5-4 16 0"/></svg>`,
+      icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>`,
     },
   ];
 
   return `
-    <nav aria-label="Navigasi Pelanggan" class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[390px] z-30">
-      <div class="glass-blur elevation-3 border border-[var(--color-neutral-100)] rounded-[var(--radius-full)] px-2 py-1.5 flex items-center justify-around">
+    <nav aria-label="Navigasi Pelanggan" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30">
+      <div id="customer-tabbar" data-active-tab="${activeTab}" class="relative bg-white/95 backdrop-blur-md border border-[var(--color-neutral-200)] rounded-full p-1.5 shadow-[0_12px_32px_-8px_rgba(24,24,27,0.16)] inline-flex items-center gap-1.5">
+        <span data-tab-thumb class="absolute top-1.5 bottom-1.5 left-0 rounded-full bg-[var(--color-primary-600)] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"></span>
         ${items
           .map((item) => {
-            const isActive = item.id === active;
+            const isActive = item.id === activeTab;
             return `
               <button
                 type="button"
                 data-nav="${item.path}"
-                class="min-h-[44px] flex-1 flex flex-col items-center justify-center gap-0.5 rounded-[var(--radius-full)] text-[11px] font-semibold transition-colors cursor-pointer ${
+                data-tab-id="${item.id}"
+                aria-label="${item.label}"
+                class="relative z-10 w-14 h-11 rounded-full flex items-center justify-center transition-colors duration-200 cursor-pointer ${
                   isActive
-                    ? 'bg-[var(--color-primary-50)] text-[var(--color-primary-600)]'
-                    : 'text-[var(--color-neutral-500)] hover:text-[var(--color-neutral-900)]'
+                    ? 'text-white'
+                    : 'text-[var(--color-neutral-600)] hover:text-[var(--color-neutral-900)]'
                 }"
               >
                 ${item.icon}
-                <span>${item.label}</span>
               </button>
             `;
           })
@@ -87,6 +86,35 @@ export function bindNavButtons(root: HTMLElement): void {
       if (target) navigate(target);
     });
   });
+
+  const tabbar = root.querySelector<HTMLElement>('#customer-tabbar');
+  if (tabbar) {
+    const activeId = (tabbar.dataset.activeTab as 'kartu' | 'riwayat') || 'kartu';
+    const thumb = tabbar.querySelector<HTMLElement>('[data-tab-thumb]');
+    const targetBtn = tabbar.querySelector<HTMLElement>(`[data-tab-id="${activeId}"]`);
+    const prevBtn = lastCustomerTab ? tabbar.querySelector<HTMLElement>(`[data-tab-id="${lastCustomerTab}"]`) : null;
+
+    if (thumb && targetBtn) {
+      if (prevBtn && prevBtn !== targetBtn) {
+        thumb.style.transition = 'none';
+        thumb.style.width = `${prevBtn.offsetWidth}px`;
+        thumb.style.transform = `translateX(${prevBtn.offsetLeft}px)`;
+        requestAnimationFrame(() => {
+          thumb.style.transition = '';
+          thumb.style.width = `${targetBtn.offsetWidth}px`;
+          thumb.style.transform = `translateX(${targetBtn.offsetLeft}px)`;
+        });
+      } else {
+        thumb.style.transition = 'none';
+        thumb.style.width = `${targetBtn.offsetWidth}px`;
+        thumb.style.transform = `translateX(${targetBtn.offsetLeft}px)`;
+        requestAnimationFrame(() => {
+          thumb.style.transition = '';
+        });
+      }
+      lastCustomerTab = activeId;
+    }
+  }
 }
 
 /**
@@ -151,3 +179,117 @@ export function wirePinBoxes(root: HTMLElement, inputId: string, onChange?: (val
   sync();
   return input;
 }
+
+export interface CustomSelectOption {
+  value: string;
+  label: string;
+  tone?: 'neutral' | 'success' | 'danger' | 'amber';
+}
+
+export function renderCustomSelectHtml(
+  id: string,
+  options: CustomSelectOption[],
+  selectedValue: string,
+  extraAttr = ''
+): string {
+  const current = options.find((o) => o.value === selectedValue) ?? options[0];
+  const dotColor = (tone?: CustomSelectOption['tone']) => {
+    if (tone === 'success') return 'bg-emerald-500';
+    if (tone === 'danger') return 'bg-red-500';
+    if (tone === 'amber') return 'bg-amber-500';
+    return 'bg-[var(--color-primary-500)]';
+  };
+
+  return `
+    <div class="relative inline-block" data-custom-select="${id}" ${extraAttr}>
+      <button
+        type="button"
+        data-cs-trigger
+        class="min-h-[38px] pl-3.5 pr-3 py-1.5 rounded-full bg-white border border-[var(--color-neutral-200)] hover:border-[var(--color-neutral-300,#a1a1aa)] text-xs font-semibold text-[var(--color-neutral-900)] flex items-center gap-2 shadow-xs cursor-pointer transition-all"
+      >
+        <span class="w-2 h-2 rounded-full ${dotColor(current?.tone)}" data-cs-dot></span>
+        <span data-cs-label>${escapeHtml(current?.label ?? '')}</span>
+        <svg class="w-3.5 h-3.5 text-[var(--color-neutral-500)] transition-transform" data-cs-chevron fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div
+        data-cs-menu
+        class="hidden absolute right-0 mt-1.5 w-44 rounded-[16px] bg-white border border-[var(--color-neutral-100)] shadow-[0_12px_32px_-4px_rgba(24,24,27,0.12)] p-1.5 z-40"
+      >
+        ${options
+          .map((opt) => {
+            const active = opt.value === selectedValue;
+            return `
+              <button
+                type="button"
+                data-cs-option="${escapeHtml(opt.value)}"
+                class="w-full px-3 py-2 rounded-[10px] text-left text-xs font-medium flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-[var(--color-primary-50)] text-[var(--color-primary-700)] font-semibold'
+                    : 'text-[var(--color-neutral-700,#3f3f46)] hover:bg-[var(--color-neutral-50)]'
+                }"
+              >
+                <span class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full ${dotColor(opt.tone)}"></span>
+                  <span>${escapeHtml(opt.label)}</span>
+                </span>
+                ${active ? `<svg class="w-3.5 h-3.5 text-[var(--color-primary-600)]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>` : ''}
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+    </div>
+  `;
+}
+
+export function wireCustomSelects(
+  root: HTMLElement,
+  onSelect: (id: string, value: string, container: HTMLElement) => void
+): void {
+  const allContainers = Array.from(root.querySelectorAll<HTMLElement>('[data-custom-select]'));
+
+  const closeAll = (except?: HTMLElement) => {
+    for (const c of allContainers) {
+      if (c === except) continue;
+      c.querySelector('[data-cs-menu]')?.classList.add('hidden');
+      c.querySelector('[data-cs-chevron]')?.classList.remove('rotate-180');
+    }
+  };
+
+  for (const container of allContainers) {
+    const id = container.getAttribute('data-custom-select') ?? '';
+    const trigger = container.querySelector<HTMLButtonElement>('[data-cs-trigger]');
+    const menu = container.querySelector<HTMLElement>('[data-cs-menu]');
+    const chevron = container.querySelector<SVGElement>('[data-cs-chevron]');
+
+    trigger?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = menu?.classList.contains('hidden');
+      closeAll(container);
+      menu?.classList.toggle('hidden', !willOpen);
+      chevron?.classList.toggle('rotate-180', Boolean(willOpen));
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-cs-option]').forEach((optBtn) => {
+      optBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const val = optBtn.getAttribute('data-cs-option') ?? '';
+        closeAll();
+        onSelect(id, val, container);
+      });
+    });
+  }
+
+  document.addEventListener('click', () => closeAll(), { once: false });
+}
+
+export function syncSegmentedThumb(root: HTMLElement, thumbSelector: string): void {
+  const thumb = root.querySelector<HTMLElement>(thumbSelector);
+  const control = thumb?.parentElement;
+  const activeBtn = control?.querySelector<HTMLElement>('.segmented-item.is-active');
+  if (!thumb || !activeBtn) return;
+
+  thumb.style.width = `${activeBtn.offsetWidth}px`;
+  thumb.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+}
+

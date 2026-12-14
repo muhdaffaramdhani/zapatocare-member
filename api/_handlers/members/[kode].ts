@@ -18,7 +18,7 @@ interface UpdateMemberBody {
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!ensureMethod(req, res, ['GET', 'PATCH'])) return;
+  if (!ensureMethod(req, res, ['GET', 'PATCH', 'DELETE'])) return;
   if (!(await requireOwnerSession(req, res))) return;
 
   const rawKode = getRouteParam(req, 'kode', 0);
@@ -32,7 +32,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     await handleGetMemberDetail(kode, res);
     return;
   }
-  await handleUpdateMember(kode, req, res);
+  if (req.method === 'PATCH') {
+    await handleUpdateMember(kode, req, res);
+    return;
+  }
+  await handleDeleteMember(kode, res);
 }
 
 async function handleGetMemberDetail(kode: string, res: ServerResponse): Promise<void> {
@@ -138,6 +142,50 @@ async function handleUpdateMember(
     sendJson(res, 200, data);
   } catch (err) {
     console.error('PATCH /api/members/:kode error:', err);
+    sendError(res, 500, 'KESALAHAN_SERVER', 'Terjadi kesalahan pada server.');
+  }
+}
+
+async function handleDeleteMember(kode: string, res: ServerResponse): Promise<void> {
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data: member, error: findErr } = await supabase
+      .from('members')
+      .select('id, kode')
+      .eq('kode', kode)
+      .maybeSingle();
+
+    if (findErr) {
+      sendError(res, 500, 'GAGAL_MUAT', 'Gagal mencari member.');
+      return;
+    }
+    if (!member) {
+      sendError(res, 404, 'MEMBER_TIDAK_ADA', 'Member tidak ditemukan.');
+      return;
+    }
+
+    const { data: reds } = await supabase
+      .from('redemptions')
+      .select('id')
+      .eq('member_id', member.id);
+
+    const redIds = (reds ?? []).map((r) => r.id);
+    if (redIds.length > 0) {
+      await supabase.from('redemption_items').delete().in('redemption_id', redIds);
+      await supabase.from('redemptions').delete().in('id', redIds);
+    }
+    await supabase.from('kartu_fisik').delete().eq('member_id', member.id);
+    await supabase.from('transactions').delete().eq('member_id', member.id);
+
+    const { error: delErr } = await supabase.from('members').delete().eq('id', member.id);
+    if (delErr) {
+      sendError(res, 500, 'GAGAL_HAPUS', 'Gagal menghapus member.');
+      return;
+    }
+
+    sendJson(res, 200, { ok: true, kode: member.kode });
+  } catch (err) {
+    console.error('DELETE /api/members/:kode error:', err);
     sendError(res, 500, 'KESALAHAN_SERVER', 'Terjadi kesalahan pada server.');
   }
 }

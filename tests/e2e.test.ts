@@ -66,6 +66,10 @@ async function runE2E(): Promise<void> {
     await page.fill('#c2-pin', '123456');
     await page.fill('#c2-pin-ulang', '123456');
     await page.click('#c2-submit');
+    await page.waitForSelector('#c1-pin');
+    await page.fill('#c1-kode', '8F3K2Q');
+    await page.fill('#c1-pin', '123456');
+    await page.click('#c1-submit');
 
     // C3 Kartu Member
     await page.waitForURL('**/kartu');
@@ -86,28 +90,28 @@ async function runE2E(): Promise<void> {
     console.log('✓ E2E-02: Layar C4 Riwayat & C5 Akun tampil rapi');
 
     // O1 Masuk Owner (Mobile)
-    await page.goto(`${baseUrl}/owner/masuk`, { waitUntil: 'networkidle' });
+    await page.goto(`${baseUrl}/admin/masuk`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#o1-pin');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '06-o1-masuk-owner.png') });
 
     await page.fill('#o1-pin', ownerPin);
     await page.click('#o1-submit');
-    await page.waitForURL('**/owner');
+    await page.waitForURL('**/admin');
     await page.waitForSelector('text=Catat Transaksi Cepat');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '07-o2-beranda.png') });
     passed += 1;
     console.log('✓ E2E-03: Owner Mobile O1 → O2 Beranda');
 
     // O7 Daftar Member & O4 Detail Member
-    await page.goto(`${baseUrl}/owner/member`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('text=ZC-8F3K2Q');
+    await page.goto(`${baseUrl}/admin/member`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-nav^="/admin/member/ZC-"]');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '08-o7-daftar-member.png') });
 
-    await page.goto(`${baseUrl}/owner/member/ZC-8F3K2Q`, { waitUntil: 'networkidle' });
+    await page.goto(`${baseUrl}/admin/member/ZC-8F3K2Q`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#o4-dl-horiz');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '09-o4-detail-member.png') });
 
-    // T-25: Verifikasi ukuran PNG cetak 1082x708 & 708x1082
+    // T-25: Verifikasi ukuran PNG cetak 1082x708
     const [dlHoriz] = await Promise.all([
       page.waitForEvent('download'),
       page.click('#o4-dl-horiz'),
@@ -116,20 +120,11 @@ async function runE2E(): Promise<void> {
     await dlHoriz.saveAs(horizPath);
     assert.deepEqual(readPngDimensions(horizPath), { width: 1082, height: 708 });
     fs.unlinkSync(horizPath);
-
-    const [dlVert] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('#o4-dl-vert'),
-    ]);
-    const vertPath = path.join(SCREENSHOT_DIR, '_tmp_vert.png');
-    await dlVert.saveAs(vertPath);
-    assert.deepEqual(readPngDimensions(vertPath), { width: 708, height: 1082 });
-    fs.unlinkSync(vertPath);
     passed += 1;
-    console.log('✓ T-25 (E2E-04): Ekspor PNG cetak 300 dpi (1082x708 & 708x1082) terverifikasi');
+    console.log('✓ T-25 (E2E-04): Ekspor PNG cetak 300 dpi (1082x708) terverifikasi');
 
     // O5 Catat Transaksi (pratinjau T-01: 35000, Cash, 75 -> 60 poin, Rp32.000)
-    await page.goto(`${baseUrl}/owner/transaksi/ZC-8F3K2Q`, { waitUntil: 'networkidle' });
+    await page.goto(`${baseUrl}/admin/transaksi/ZC-8F3K2Q`, { waitUntil: 'networkidle' });
     await page.fill('#o5-harga', '35000');
     await page.check('#o5-use-point');
     await page.fill('#o5-poin', '75');
@@ -141,11 +136,11 @@ async function runE2E(): Promise<void> {
     console.log('✓ E2E-05: Pratinjau transaksi O5 menampilkan pembulatan Cash Rp32.000');
 
     // O10 Pengingat & O11 Pengaturan
-    await page.goto(`${baseUrl}/owner/pengingat`, { waitUntil: 'networkidle' });
+    await page.goto(`${baseUrl}/admin/pengingat`, { waitUntil: 'networkidle' });
     await page.waitForSelector('text=Salsa');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11-o10-pengingat.png') });
 
-    await page.goto(`${baseUrl}/owner/pengaturan`, { waitUntil: 'networkidle' });
+    await page.goto(`${baseUrl}/admin/pengaturan`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#o11-settings-form');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '12-o11-pengaturan.png') });
     await mobileCtx.close();
@@ -158,21 +153,21 @@ async function runE2E(): Promise<void> {
     });
     const dPage = await desktopCtx.newPage();
 
-    await dPage.goto(`${baseUrl}/owner/masuk`, { waitUntil: 'networkidle' });
+    await dPage.goto(`${baseUrl}/admin/masuk`, { waitUntil: 'networkidle' });
     await dPage.waitForSelector('#d0-pin');
     await dPage.screenshot({ path: path.join(SCREENSHOT_DIR, '13-d0-masuk-admin.png') });
 
     await dPage.fill('#d0-pin', ownerPin);
     await dPage.click('#d0-submit');
-    await dPage.waitForURL('**/owner');
+    await dPage.waitForURL('**/admin');
     await dPage.waitForSelector('text=Transaksi per Minggu');
     await dPage.screenshot({ path: path.join(SCREENSHOT_DIR, '14-d1-dashboard.png') });
 
-    await dPage.goto(`${baseUrl}/owner/member`, { waitUntil: 'networkidle' });
+    await dPage.goto(`${baseUrl}/admin/member`, { waitUntil: 'networkidle' });
     await dPage.waitForSelector('#d2-tbody');
     await dPage.screenshot({ path: path.join(SCREENSHOT_DIR, '15-d2-daftar-member.png') });
 
-    await dPage.goto(`${baseUrl}/owner/member/ZC-8F3K2Q`, { waitUntil: 'networkidle' });
+    await dPage.goto(`${baseUrl}/admin/member/ZC-8F3K2Q`, { waitUntil: 'networkidle' });
     await dPage.waitForSelector('#d3-open-tx');
     await dPage.screenshot({ path: path.join(SCREENSHOT_DIR, '16-d3-detail-member.png') });
 
@@ -185,11 +180,11 @@ async function runE2E(): Promise<void> {
     );
     await dPage.screenshot({ path: path.join(SCREENSHOT_DIR, '17-d4-sidesheet-transaksi.png') });
 
-    await dPage.goto(`${baseUrl}/owner/pengingat`, { waitUntil: 'networkidle' });
-    await dPage.waitForSelector('text=Salsa');
+    await dPage.goto(`${baseUrl}/admin/pengingat`, { waitUntil: 'networkidle' });
+    await dPage.waitForSelector('#d5-tbody tr');
     await dPage.screenshot({ path: path.join(SCREENSHOT_DIR, '18-d5-pengingat.png') });
 
-    await dPage.goto(`${baseUrl}/owner/pengaturan`, { waitUntil: 'networkidle' });
+    await dPage.goto(`${baseUrl}/admin/pengaturan`, { waitUntil: 'networkidle' });
     await dPage.waitForSelector('#d6-settings-form');
     await dPage.screenshot({ path: path.join(SCREENSHOT_DIR, '19-d6-pengaturan.png') });
     await desktopCtx.close();

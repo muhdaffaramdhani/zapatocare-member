@@ -15,7 +15,15 @@ import {
   ownerPageBgStyle,
   renderOwnerTabBar,
 } from '../components/owner-ui.js';
-import { bindNavButtons, escapeHtml, renderPinBoxesHtml, wirePinBoxes } from '../components/ui.js';
+import {
+  bindNavButtons,
+  escapeHtml,
+  renderCustomSelectHtml,
+  renderPinBoxesHtml,
+  syncSegmentedThumb,
+  wireCustomSelects,
+  wirePinBoxes,
+} from '../components/ui.js';
 
 /**
  * O4 Detail Member
@@ -31,7 +39,7 @@ export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): P
       <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
         <div class="w-full max-w-[390px] space-y-5">
           <header class="flex items-center gap-3">
-            <button type="button" data-nav="/owner/member" class="w-11 h-11 rounded-full bg-white border border-[var(--color-neutral-200)] flex items-center justify-center cursor-pointer" aria-label="Kembali">
+            <button type="button" data-nav="/admin/member" class="w-11 h-11 rounded-full bg-white border border-[var(--color-neutral-200)] flex items-center justify-center cursor-pointer" aria-label="Kembali">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
             </button>
             <div class="flex-1 min-w-0">
@@ -51,14 +59,14 @@ export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): P
           </section>
 
           <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" data-nav="/owner/transaksi/${escapeHtml(data.kode)}" class="btn-pill btn-primary col-span-2" ${data.status !== 'aktif' ? 'disabled' : ''}>
+            <button type="button" data-nav="/admin/transaksi/${escapeHtml(data.kode)}" class="btn-pill btn-primary col-span-2" ${data.status !== 'aktif' ? 'disabled' : ''}>
               Catat Transaksi
             </button>
             <button id="o4-edit-open" type="button" class="btn-pill btn-secondary">Ubah Info</button>
             <button id="o4-card-open" type="button" class="btn-pill btn-secondary" ${data.status !== 'aktif' ? 'disabled' : ''}>Kartu Fisik</button>
-            <button id="o4-dl-horiz" type="button" class="btn-pill btn-ghost text-xs">Unduh Kartu PNG</button>
-            <button id="o4-dl-vert" type="button" class="btn-pill btn-ghost text-xs">Unduh Tag PNG</button>
-            <button id="o4-reset-pin" type="button" class="btn-pill btn-ghost col-span-2">Reset PIN Member</button>
+            <button id="o4-dl-horiz" type="button" class="btn-pill btn-ghost text-xs col-span-2">Cetak Kartu</button>
+            <button id="o4-reset-pin" type="button" class="btn-pill btn-ghost text-xs">Reset PIN Member</button>
+            <button id="o4-delete-member" type="button" class="btn-pill btn-danger text-xs">Hapus Member</button>
           </div>
 
           <p id="o4-feedback" class="hidden text-xs font-medium"></p>
@@ -77,11 +85,16 @@ export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): P
                               <div class="text-sm font-semibold">${labelJenisKartu(k.jenis)}</div>
                               <div class="text-xs text-[var(--color-neutral-500)]">${k.cara === 'poin' ? formatPoin(k.poin_dipakai) : 'Tunai'} · ${formatTanggal(k.dicatat_pada)}</div>
                             </div>
-                            <select data-kartu-status="${k.id}" class="text-xs font-semibold border border-[var(--color-neutral-200)] rounded-[var(--radius-md)] px-2 py-1.5 bg-white">
-                              <option value="dipesan" ${k.status === 'dipesan' ? 'selected' : ''}>Dipesan</option>
-                              <option value="diserahkan" ${k.status === 'diserahkan' ? 'selected' : ''}>Diserahkan</option>
-                              <option value="hilang" ${k.status === 'hilang' ? 'selected' : ''}>Hilang</option>
-                            </select>
+                            ${renderCustomSelectHtml(
+                              `o4-kartu-${k.id}`,
+                              [
+                                { value: 'dipesan', label: 'Dipesan', tone: 'amber' },
+                                { value: 'diserahkan', label: 'Diserahkan', tone: 'success' },
+                                { value: 'hilang', label: 'Hilang', tone: 'danger' },
+                              ],
+                              k.status,
+                              `data-kartu-id="${k.id}"`
+                            )}
                           </li>
                         `
                       )
@@ -219,12 +232,25 @@ export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): P
       });
     });
 
-    app.querySelector('#o4-dl-vert')?.addEventListener('click', () => {
-      void downloadPrintableCardPng({
-        kode: data.kode,
-        nama: data.nama,
-        qrPayload: data.qr,
-        orientation: 'vertical',
+    app.querySelector('#o4-delete-member')?.addEventListener('click', () => {
+      const m = document.createElement('div');
+      m.className = 'fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-5';
+      m.innerHTML = `
+        <div class="card-surface p-6 max-w-xs w-full space-y-4">
+          <h3 class="text-base font-bold">Hapus Member ${escapeHtml(data.nama)}?</h3>
+          <p class="text-xs text-[var(--color-neutral-600)]">Data member <span class="font-mono-tabular font-semibold">${escapeHtml(data.kode)}</span> beserta riwayat transaksinya akan dihapus permanen.</p>
+          <div class="flex gap-2">
+            <button id="o4-del-cancel" type="button" class="btn-pill btn-ghost flex-1">Batal</button>
+            <button id="o4-del-confirm" type="button" class="btn-pill btn-danger flex-1">Hapus</button>
+          </div>
+        </div>
+      `;
+      app.appendChild(m);
+      m.querySelector('#o4-del-cancel')?.addEventListener('click', () => m.remove());
+      m.querySelector('#o4-del-confirm')?.addEventListener('click', async () => {
+        await apiRequest(`/api/members/${encodeURIComponent(data.kode)}`, { method: 'DELETE' });
+        m.remove();
+        navigate('/admin/member', true);
       });
     });
 
@@ -236,20 +262,18 @@ export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): P
       }
     });
 
-    app.querySelectorAll<HTMLSelectElement>('[data-kartu-status]').forEach((sel) => {
-      sel.addEventListener('change', async () => {
-        const id = sel.getAttribute('data-kartu-status');
-        if (!id) return;
-        await apiRequest(`/api/kartu/${encodeURIComponent(id)}`, {
-          method: 'PATCH',
-          body: { status: sel.value },
-        });
-        void renderOwnerMemberDetail(app, data.kode);
+    wireCustomSelects(app, async (_id, status, container) => {
+      const kartuId = container.getAttribute('data-kartu-id');
+      if (!kartuId) return;
+      await apiRequest(`/api/kartu/${encodeURIComponent(kartuId)}`, {
+        method: 'PATCH',
+        body: { status },
       });
+      void renderOwnerMemberDetail(app, data.kode);
     });
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 401) {
-      navigate('/owner/masuk', true);
+      navigate('/admin/masuk', true);
       return;
     }
     app.innerHTML = `<main class="p-6 text-center text-sm text-[var(--color-danger-600)]">Member tidak ditemukan.</main>`;
@@ -272,7 +296,7 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
       <main class="min-h-screen px-5 pt-10 pb-16 flex justify-center" style="${ownerPageBgStyle()}">
         <div class="w-full max-w-[390px] space-y-5">
           <header class="flex items-center gap-3">
-            <button type="button" data-nav="/owner/member/${escapeHtml(member.kode)}" class="w-11 h-11 rounded-full bg-white border border-[var(--color-neutral-200)] flex items-center justify-center cursor-pointer" aria-label="Kembali">
+            <button type="button" data-nav="/admin/member/${escapeHtml(member.kode)}" class="w-11 h-11 rounded-full bg-white border border-[var(--color-neutral-200)] flex items-center justify-center cursor-pointer" aria-label="Kembali">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
             </button>
             <div>
@@ -449,8 +473,8 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
                 </div>
 
                 <div class="space-y-2">
-                  <button type="button" data-nav="/owner/member/${escapeHtml(member.kode)}" class="btn-pill btn-primary w-full">Kembali ke Detail Member</button>
-                  <button type="button" data-nav="/owner" class="btn-pill btn-ghost w-full">Ke Beranda</button>
+                  <button type="button" data-nav="/admin/member/${escapeHtml(member.kode)}" class="btn-pill btn-primary w-full">Kembali ke Detail Member</button>
+                  <button type="button" data-nav="/admin" class="btn-pill btn-ghost w-full">Ke Beranda</button>
                 </div>
               </div>
             </div>
@@ -466,7 +490,7 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
     });
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 401) {
-      navigate('/owner/masuk', true);
+      navigate('/admin/masuk', true);
       return;
     }
     app.innerHTML = `<main class="p-6 text-center text-sm text-[var(--color-danger-600)]">Member tidak ditemukan.</main>`;
@@ -498,7 +522,7 @@ export async function renderOwnerMembersList(app: HTMLElement): Promise<void> {
           ${res.items
             .map(
               (m) => `
-                <button type="button" data-nav="/owner/member/${escapeHtml(m.kode)}" class="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--color-neutral-25)] cursor-pointer">
+                <button type="button" data-nav="/admin/member/${escapeHtml(m.kode)}" class="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--color-neutral-25)] cursor-pointer">
                   <div>
                     <div class="text-sm font-semibold">${escapeHtml(m.nama)}</div>
                     <div class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(m.kode)} · ${formatPoin(m.poin_aktif)}</div>
@@ -513,7 +537,7 @@ export async function renderOwnerMembersList(app: HTMLElement): Promise<void> {
       bindNavButtons(app);
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
-        navigate('/owner/masuk', true);
+        navigate('/admin/masuk', true);
       }
     }
   };
@@ -523,12 +547,16 @@ export async function renderOwnerMembersList(app: HTMLElement): Promise<void> {
       <div class="w-full max-w-[390px] space-y-4">
         <header class="flex items-center justify-between">
           <h1 class="text-2xl font-bold tracking-tight">Member</h1>
-          <button type="button" data-nav="/owner/member/baru" class="btn-pill btn-primary !min-h-[40px] !px-4 text-xs">+ Baru</button>
+          <button type="button" data-nav="/admin/member/baru" class="btn-pill btn-primary !min-h-[40px] !px-4 text-xs">+ Baru</button>
         </header>
 
-        <input id="o7-search" type="search" placeholder="Cari nama atau kode ZC-..." class="input-field" />
+        <div class="relative">
+          <svg class="w-4 h-4 text-[var(--color-neutral-400,#a1a1aa)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="o7-search" type="search" placeholder="Cari nama atau kode member" class="w-full h-11 pl-10 pr-4 rounded-full bg-white border border-[var(--color-neutral-200)] text-sm shadow-xs outline-none focus:border-[var(--color-primary-500)] focus:ring-2 focus:ring-[var(--color-primary-100)]" />
+        </div>
 
         <div class="segmented-control w-full">
+          <span id="o7-seg-thumb" class="segmented-thumb"></span>
           <button type="button" data-filter="semua" class="segmented-item flex-1 is-active">Semua</button>
           <button type="button" data-filter="perlu" class="segmented-item flex-1">Perlu diingatkan</button>
         </div>
@@ -539,6 +567,7 @@ export async function renderOwnerMembersList(app: HTMLElement): Promise<void> {
     </main>
   `;
   bindNavButtons(app);
+  requestAnimationFrame(() => syncSegmentedThumb(app, '#o7-seg-thumb'));
 
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
   app.querySelector<HTMLInputElement>('#o7-search')?.addEventListener('input', (e) => {
@@ -555,6 +584,7 @@ export async function renderOwnerMembersList(app: HTMLElement): Promise<void> {
         app.querySelectorAll('[data-filter]').forEach((b) =>
           b.classList.toggle('is-active', b === btn)
         );
+        syncSegmentedThumb(app, '#o7-seg-thumb');
         void load();
       }
     });
@@ -571,7 +601,7 @@ export function renderOwnerMemberNew(app: HTMLElement): void {
     <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
       <div class="w-full max-w-[390px] space-y-5">
         <header class="flex items-center gap-3">
-          <button type="button" data-nav="/owner/member" class="w-11 h-11 rounded-full bg-white border border-[var(--color-neutral-200)] flex items-center justify-center cursor-pointer" aria-label="Kembali">
+          <button type="button" data-nav="/admin/member" class="w-11 h-11 rounded-full bg-white border border-[var(--color-neutral-200)] flex items-center justify-center cursor-pointer" aria-label="Kembali">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
           </button>
           <h1 class="text-xl font-bold">Buat Member Baru</h1>
@@ -623,7 +653,7 @@ export function renderOwnerMemberNew(app: HTMLElement): void {
               <div class="font-mono-tabular text-lg font-bold text-[var(--color-primary-600)]">${escapeHtml(created.kode)}</div>
               <p class="text-xs text-[var(--color-neutral-500)] break-all">${escapeHtml(fullLink)}</p>
               <button id="o9-copy" type="button" class="btn-pill btn-secondary w-full">Salin Link Masuk</button>
-              <button type="button" data-nav="/owner/member/${escapeHtml(created.kode)}" class="btn-pill btn-primary w-full">Lihat Detail Member</button>
+              <button type="button" data-nav="/admin/member/${escapeHtml(created.kode)}" class="btn-pill btn-primary w-full">Lihat Detail Member</button>
             </div>
           </div>
         </main>
@@ -635,7 +665,7 @@ export function renderOwnerMemberNew(app: HTMLElement): void {
       });
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
-        navigate('/owner/masuk', true);
+        navigate('/admin/masuk', true);
         return;
       }
       errEl.textContent = err instanceof Error ? err.message : 'Gagal membuat member.';
@@ -703,7 +733,7 @@ export async function renderOwnerReminders(app: HTMLElement): Promise<void> {
     });
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 401) {
-      navigate('/owner/masuk', true);
+      navigate('/admin/masuk', true);
     }
   }
 }
@@ -736,14 +766,14 @@ export async function renderOwnerSettings(app: HTMLElement): Promise<void> {
           </form>
 
           <form id="o11-pin-form" class="card-surface p-5 space-y-3">
-            <h2 class="text-sm font-semibold">Ubah PIN Owner</h2>
+            <h2 class="text-sm font-semibold">Ubah PIN Admin</h2>
             ${renderPinBoxesHtml('o11-pin-lama', 'PIN Lama')}
             ${renderPinBoxesHtml('o11-pin-baru', 'PIN Baru')}
             <p id="o11-pin-msg" class="hidden text-xs font-medium"></p>
-            <button type="submit" class="btn-pill btn-secondary w-full">Simpan PIN Owner</button>
+            <button type="submit" class="btn-pill btn-secondary w-full">Simpan PIN Admin</button>
           </form>
 
-          <button id="o11-logout" type="button" class="btn-pill btn-danger w-full">Keluar dari Owner</button>
+          <button id="o11-logout" type="button" class="btn-pill btn-danger w-full">Keluar dari Akun</button>
         </div>
         ${renderOwnerTabBar('pengaturan')}
       </main>
@@ -788,7 +818,7 @@ export async function renderOwnerSettings(app: HTMLElement): Promise<void> {
         newPin.value = '';
         wirePinBoxes(app, 'o11-pin-lama');
         wirePinBoxes(app, 'o11-pin-baru');
-        msgEl.textContent = 'PIN Owner berhasil diperbarui.';
+        msgEl.textContent = 'PIN Admin berhasil diperbarui.';
         msgEl.className = 'text-xs font-medium text-[var(--color-success-700)]';
       } catch (err) {
         msgEl.textContent = err instanceof Error ? err.message : 'Gagal mengubah PIN.';
@@ -798,11 +828,11 @@ export async function renderOwnerSettings(app: HTMLElement): Promise<void> {
 
     app.querySelector('#o11-logout')?.addEventListener('click', async () => {
       await apiRequest('/api/owner/keluar', { method: 'POST' });
-      navigate('/owner/masuk', true);
+      navigate('/admin/masuk', true);
     });
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 401) {
-      navigate('/owner/masuk', true);
+      navigate('/admin/masuk', true);
     }
   }
 }

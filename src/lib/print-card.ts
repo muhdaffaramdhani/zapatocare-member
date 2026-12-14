@@ -103,7 +103,7 @@ export async function renderPrintableCardCanvas(options: {
 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 38px Inter, sans-serif';
-    ctx.fillText('ZAPATOCARE', 176, 104);
+    ctx.fillText('ZapatoCare', 176, 104);
     ctx.fillStyle = 'rgba(255,255,255,0.82)';
     ctx.font = '500 22px Inter, sans-serif';
     ctx.fillText('Sneaker & Shoe Laundry', 176, 138);
@@ -147,7 +147,7 @@ export async function renderPrintableCardCanvas(options: {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 42px Inter, sans-serif';
-    ctx.fillText('ZAPATOCARE', width / 2, 266);
+    ctx.fillText('ZapatoCare', width / 2, 266);
     ctx.fillStyle = 'rgba(255,255,255,0.82)';
     ctx.font = '500 24px Inter, sans-serif';
     ctx.fillText('Sneaker & Shoe Laundry', width / 2, 306);

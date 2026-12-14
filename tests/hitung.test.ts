@@ -164,7 +164,7 @@ const cases: TestCase[] = [
       assert.equal(formatBulanTahun('2026-12-05T10:00:00+07:00'), 'Desember 2026');
       assert.equal(
         formatPesanPengingat('Salsa', 310),
-        'Halo kak Salsa, sudah lebih dari 2 bulan sepatumu belum dirawat di Zapatocare. Yuk kembali, poin member kakak masih aktif 310 poin.'
+        'Halo kak Salsa, sudah lebih dari 2 bulan sepatumu belum dirawat di ZapatoCare. Yuk kembali, poin member kakak masih aktif 310 poin.'
       );
     },
   },

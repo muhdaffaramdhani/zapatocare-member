@@ -54,6 +54,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       nilai_tukar_poin: settings.nilai_tukar_poin,
       qr: encryptQrPayload(member.kode, member.qr_versi),
       riwayat_terbaru: transactions.slice(0, 3),
+      grafik_poin: transactions.map((t) => ({
+        tanggal: t.tanggal,
+        poin_didapat: t.poin_didapat,
+      })),
     });
   } catch (err) {
     console.error('GET /api/pelanggan/kartu error:', err);
