@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { CUSTOMER_COOKIE_NAME } from '../api/_lib/auth.js';
 import { getSupabaseAdmin } from '../api/_lib/supabase.js';
-import buatPinHandler from '../api/pelanggan/buat-pin.js';
-import keluarHandler from '../api/pelanggan/keluar.js';
-import masukHandler from '../api/pelanggan/masuk.js';
-import ubahPinHandler from '../api/pelanggan/ubah-pin.js';
+import buatPinHandler from '../api/_handlers/pelanggan/buat-pin.js';
+import keluarHandler from '../api/_handlers/pelanggan/keluar.js';
+import masukHandler from '../api/_handlers/pelanggan/masuk.js';
+import ubahPinHandler from '../api/_handlers/pelanggan/ubah-pin.js';
 import { extractCookiePair, invokeHandler, loadLocalEnvForTests } from './helpers/mock-http.js';
 
 loadLocalEnvForTests();

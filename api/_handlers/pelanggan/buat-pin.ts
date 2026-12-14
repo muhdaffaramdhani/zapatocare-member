@@ -7,10 +7,10 @@ import {
   isValidPin,
   normalizeMemberCode,
   signCustomerToken,
-} from '../_lib/auth.js';
-import { appendSetCookie, readJsonBody, sendError, sendJson } from '../_lib/http.js';
-import { ensureMethod } from '../_lib/session.js';
-import { getSupabaseAdmin } from '../_lib/supabase.js';
+} from '../../_lib/auth.js';
+import { appendSetCookie, readJsonBody, sendError, sendJson } from '../../_lib/http.js';
+import { ensureMethod } from '../../_lib/session.js';
+import { getSupabaseAdmin } from '../../_lib/supabase.js';
 
 interface BuatPinBody {
   kode?: unknown;

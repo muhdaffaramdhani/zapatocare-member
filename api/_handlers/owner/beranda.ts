@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { sendError, sendJson } from '../_lib/http.js';
-import { loadOwnerSummary } from '../_lib/owner-summary.js';
-import { ensureMethod, requireOwnerSession } from '../_lib/session.js';
+import { sendError, sendJson } from '../../_lib/http.js';
+import { loadOwnerSummary } from '../../_lib/owner-summary.js';
+import { ensureMethod, requireOwnerSession } from '../../_lib/session.js';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (!ensureMethod(req, res, 'GET')) return;

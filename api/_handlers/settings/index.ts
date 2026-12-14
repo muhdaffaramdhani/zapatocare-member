@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { SettingsData } from '../../src/shared/types.js';
-import { readJsonBody, sendError, sendJson } from '../_lib/http.js';
-import { fetchSettings } from '../_lib/member-helpers.js';
-import { ensureMethod, requireOwnerSession } from '../_lib/session.js';
-import { getSupabaseAdmin } from '../_lib/supabase.js';
+import type { SettingsData } from '../../../src/shared/types.js';
+import { readJsonBody, sendError, sendJson } from '../../_lib/http.js';
+import { fetchSettings } from '../../_lib/member-helpers.js';
+import { ensureMethod, requireOwnerSession } from '../../_lib/session.js';
+import { getSupabaseAdmin } from '../../_lib/supabase.js';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (!ensureMethod(req, res, ['GET', 'PUT'])) return;
