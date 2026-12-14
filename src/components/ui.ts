@@ -48,10 +48,14 @@ function animateTabThumb(tabbar: HTMLElement | null, lastTab: string | null): st
     thumb.style.transition = 'none';
     thumb.style.width = `${prevBtn.offsetWidth}px`;
     thumb.style.transform = `translateX(${prevBtn.offsetLeft}px)`;
+    // Force layout before enabling transition so mobile browsers always slide smoothly
+    void thumb.offsetWidth;
     requestAnimationFrame(() => {
-      thumb.style.transition = '';
-      thumb.style.width = `${targetBtn.offsetWidth}px`;
-      thumb.style.transform = `translateX(${targetBtn.offsetLeft}px)`;
+      requestAnimationFrame(() => {
+        thumb.style.transition = '';
+        thumb.style.width = `${targetBtn.offsetWidth}px`;
+        thumb.style.transform = `translateX(${targetBtn.offsetLeft}px)`;
+      });
     });
   } else {
     thumb.style.transition = 'none';

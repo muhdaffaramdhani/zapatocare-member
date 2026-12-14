@@ -1,5 +1,5 @@
 import { Html5Qrcode } from 'html5-qrcode';
-import { ApiClientError, apiRequest } from '../lib/api.js';
+import { ApiClientError, apiRequest, getCached, prefetchApi } from '../lib/api.js';
 import { navigate } from '../lib/router.js';
 import { formatPoin, formatRupiah, formatTanggal } from '../shared/format.js';
 import {
@@ -88,113 +88,105 @@ export function renderOwnerLogin(app: HTMLElement): void {
  * O2 Beranda Owner (Mobile)
  */
 export async function renderOwnerHome(app: HTMLElement): Promise<void> {
-  try {
-    const data = await apiRequest<OwnerBerandaResponse>('/api/owner/beranda');
+  const renderBody = (data: OwnerBerandaResponse) => `
+    <header class="flex items-center justify-between">
+      <div>
+        <p class="text-xs font-medium text-[var(--color-neutral-600)]">${escapeHtml(data.tanggal_label)}</p>
+        <h1 class="text-2xl font-bold tracking-tight">Beranda</h1>
+      </div>
+      <button type="button" data-nav="/admin/pengaturan" aria-label="Pengaturan" class="w-10 h-10 rounded-full bg-[var(--color-primary-50)] border border-[var(--color-primary-200)] text-[var(--color-primary-600)] flex items-center justify-center cursor-pointer transition-transform active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-4 14.4-4 16 0"/></svg>
+      </button>
+    </header>
 
-    app.innerHTML = `
-      <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
-        <div class="w-full max-w-[390px] space-y-5">
-          <header class="flex items-center justify-between">
-            <div>
-              <p class="text-xs font-medium text-[var(--color-neutral-600)]">${escapeHtml(data.tanggal_label)}</p>
-              <h1 class="text-2xl font-bold tracking-tight">Beranda</h1>
-            </div>
-            <button type="button" data-nav="/admin/pengaturan" aria-label="Pengaturan" class="w-10 h-10 rounded-full bg-[var(--color-primary-50)] border border-[var(--color-primary-200)] text-[var(--color-primary-600)] flex items-center justify-center cursor-pointer">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-4 14.4-4 16 0"/></svg>
-            </button>
-          </header>
+    <section
+      class="rounded-[var(--radius-xl)] p-5 text-white shadow-lg space-y-3"
+      style="background: linear-gradient(156deg, var(--color-primary-800) 0%, var(--color-primary-600) 55%, var(--color-primary-500) 100%);"
+    >
+      <div class="space-y-1">
+        <h2 class="text-base font-semibold">Catat Transaksi Cepat</h2>
+        <p class="text-xs text-white/80">Pindai QR di kartu member atau masukkan kode member.</p>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" data-nav="/admin/scan" class="btn-pill bg-white text-[var(--color-primary-700)] flex-1">
+          Pindai QR
+        </button>
+        <button type="button" data-nav="/admin/member/baru" class="btn-pill bg-white/15 text-white border border-white/25 px-4">
+          + Member
+        </button>
+      </div>
+    </section>
 
-          <section
-            class="rounded-[var(--radius-xl)] p-5 text-white shadow-lg space-y-3"
-            style="background: linear-gradient(156deg, var(--color-primary-800) 0%, var(--color-primary-600) 55%, var(--color-primary-500) 100%);"
-          >
-            <div class="space-y-1">
-              <h2 class="text-base font-semibold">Catat Transaksi Cepat</h2>
-              <p class="text-xs text-white/80">Pindai QR di kartu member atau masukkan kode member.</p>
-            </div>
-            <div class="flex gap-2">
-              <button type="button" data-nav="/admin/scan" class="btn-pill bg-white text-[var(--color-primary-700)] flex-1">
-                Pindai QR
-              </button>
-              <button type="button" data-nav="/admin/member/baru" class="btn-pill bg-white/15 text-white border border-white/25 px-4">
-                + Member
-              </button>
-            </div>
-          </section>
+    <section class="grid grid-cols-2 gap-3">
+      <div class="card-surface p-4 space-y-1">
+        <p class="text-xs text-[var(--color-neutral-500)]">Transaksi hari ini</p>
+        <p class="text-2xl font-bold font-mono-tabular">${data.transaksi_hari_ini}</p>
+      </div>
+      <div class="card-surface p-4 space-y-1">
+        <p class="text-xs text-[var(--color-neutral-500)]">Omzet hari ini</p>
+        <p class="text-xl font-bold font-mono-tabular">${formatRupiah(data.omzet_hari_ini)}</p>
+      </div>
+    </section>
 
-          <section class="grid grid-cols-2 gap-3">
-            <div class="card-surface p-4 space-y-1">
-              <p class="text-xs text-[var(--color-neutral-500)]">Transaksi hari ini</p>
-              <p class="text-2xl font-bold font-mono-tabular">${data.transaksi_hari_ini}</p>
-            </div>
-            <div class="card-surface p-4 space-y-1">
-              <p class="text-xs text-[var(--color-neutral-500)]">Omzet hari ini</p>
-              <p class="text-xl font-bold font-mono-tabular">${formatRupiah(data.omzet_hari_ini)}</p>
-            </div>
-          </section>
+    <section class="card-surface p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold">Perlu Diingatkan</h2>
+        <button type="button" data-nav="/admin/pengingat" class="text-xs font-semibold text-[var(--color-primary-600)] cursor-pointer">
+          Semua
+        </button>
+      </div>
+      ${
+        data.pengingat_teratas.length === 0
+          ? `<p class="text-xs text-[var(--color-neutral-500)]">Semua member masih aktif berkunjung.</p>`
+          : `<ul class="divide-y divide-[var(--color-neutral-100)]">
+              ${data.pengingat_teratas
+                .map(
+                  (item) => `
+                    <li class="py-2.5 flex items-center justify-between gap-2">
+                      <button type="button" data-nav="/admin/member/${escapeHtml(item.kode)}" class="text-left cursor-pointer">
+                        <div class="text-sm font-semibold">${escapeHtml(item.nama)}</div>
+                        <div class="text-xs text-[var(--color-neutral-500)]">${item.hari_sejak_order ?? 0} hari · ${formatPoin(item.poin_aktif)}</div>
+                      </button>
+                      <button type="button" data-copy="${escapeHtml(item.pesan)}" class="btn-pill btn-secondary !min-h-[36px] !px-3 text-xs">
+                        Salin
+                      </button>
+                    </li>
+                  `
+                )
+                .join('')}
+            </ul>`
+      }
+    </section>
 
-          <section class="card-surface p-5 space-y-3">
-            <div class="flex items-center justify-between">
-              <h2 class="text-sm font-semibold">Perlu Diingatkan</h2>
-              <button type="button" data-nav="/admin/pengingat" class="text-xs font-semibold text-[var(--color-primary-600)] cursor-pointer">
-                Semua
-              </button>
-            </div>
-            ${
-              data.pengingat_teratas.length === 0
-                ? `<p class="text-xs text-[var(--color-neutral-500)]">Semua member masih aktif berkunjung.</p>`
-                : `<ul class="divide-y divide-[var(--color-neutral-100)]">
-                    ${data.pengingat_teratas
-                      .map(
-                        (item) => `
-                          <li class="py-2.5 flex items-center justify-between gap-2">
-                            <button type="button" data-nav="/admin/member/${escapeHtml(item.kode)}" class="text-left cursor-pointer">
-                              <div class="text-sm font-semibold">${escapeHtml(item.nama)}</div>
-                              <div class="text-xs text-[var(--color-neutral-500)]">${item.hari_sejak_order ?? 0} hari · ${formatPoin(item.poin_aktif)}</div>
-                            </button>
-                            <button type="button" data-copy="${escapeHtml(item.pesan)}" class="btn-pill btn-secondary !min-h-[36px] !px-3 text-xs">
-                              Salin
-                            </button>
-                          </li>
-                        `
-                      )
-                      .join('')}
-                  </ul>`
-            }
-          </section>
+    <section class="card-surface p-5 space-y-3">
+      <h2 class="text-sm font-semibold">Aktivitas Terbaru</h2>
+      ${
+        data.aktivitas_terbaru.length === 0
+          ? `<p class="text-xs text-[var(--color-neutral-500)]">Belum ada transaksi.</p>`
+          : `<ul class="divide-y divide-[var(--color-neutral-100)]">
+              ${data.aktivitas_terbaru
+                .map(
+                  (tx) => `
+                    <li class="py-2.5 flex items-center justify-between gap-2">
+                      <div>
+                        <div class="text-sm font-semibold">${escapeHtml(tx.nama)}</div>
+                        <div class="text-xs text-[var(--color-neutral-500)]">${formatTanggal(tx.tanggal)} · ${tx.metode.toUpperCase()}</div>
+                      </div>
+                      <div class="text-right">
+                        <div class="text-sm font-semibold font-mono-tabular">${formatRupiah(tx.nominal)}</div>
+                        <div class="text-xs text-[var(--color-success-700)]">+${tx.poin_didapat} poin</div>
+                      </div>
+                    </li>
+                  `
+                )
+                .join('')}
+            </ul>`
+      }
+    </section>
+  `;
 
-          <section class="card-surface p-5 space-y-3">
-            <h2 class="text-sm font-semibold">Aktivitas Terbaru</h2>
-            ${
-              data.aktivitas_terbaru.length === 0
-                ? `<p class="text-xs text-[var(--color-neutral-500)]">Belum ada transaksi.</p>`
-                : `<ul class="divide-y divide-[var(--color-neutral-100)]">
-                    ${data.aktivitas_terbaru
-                      .map(
-                        (tx) => `
-                          <li class="py-2.5 flex items-center justify-between gap-2">
-                            <div>
-                              <div class="text-sm font-semibold">${escapeHtml(tx.nama)}</div>
-                              <div class="text-xs text-[var(--color-neutral-500)]">${formatTanggal(tx.tanggal)} · ${tx.metode.toUpperCase()}</div>
-                            </div>
-                            <div class="text-right">
-                              <div class="text-sm font-semibold font-mono-tabular">${formatRupiah(tx.nominal)}</div>
-                              <div class="text-xs text-[var(--color-success-700)]">+${tx.poin_didapat} poin</div>
-                            </div>
-                          </li>
-                        `
-                      )
-                      .join('')}
-                  </ul>`
-            }
-          </section>
-        </div>
-        ${renderOwnerTabBar('beranda')}
-      </main>
-    `;
-
-    bindNavButtons(app);
-    app.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+  const wireCopy = (container: Element) => {
+    container.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const text = btn.getAttribute('data-copy');
         if (!text) return;
@@ -205,12 +197,64 @@ export async function renderOwnerHome(app: HTMLElement): Promise<void> {
         }, 1500);
       });
     });
+  };
+
+  const cached = getCached<OwnerBerandaResponse>('/api/owner/beranda');
+  app.innerHTML = `
+    <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
+      <div id="o2-content" class="w-full max-w-[390px] space-y-5 page-enter">
+        ${
+          cached
+            ? renderBody(cached)
+            : `
+              <header class="flex items-center justify-between">
+                <div>
+                  <div class="h-3 w-24 rounded bg-[var(--color-neutral-200)]/70 animate-pulse mb-2"></div>
+                  <h1 class="text-2xl font-bold tracking-tight">Beranda</h1>
+                </div>
+                <button type="button" data-nav="/admin/pengaturan" aria-label="Pengaturan" class="w-10 h-10 rounded-full bg-[var(--color-primary-50)] border border-[var(--color-primary-200)] text-[var(--color-primary-600)] flex items-center justify-center cursor-pointer">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-4 14.4-4 16 0"/></svg>
+                </button>
+              </header>
+              <div class="h-32 rounded-[var(--radius-xl)] bg-[var(--color-primary-100)]/60 animate-pulse"></div>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="h-20 card-surface animate-pulse"></div>
+                <div class="h-20 card-surface animate-pulse"></div>
+              </div>
+              <div class="h-44 card-surface animate-pulse"></div>
+            `
+        }
+      </div>
+      ${renderOwnerTabBar('beranda')}
+    </main>
+  `;
+  bindNavButtons(app);
+  if (cached) {
+    wireCopy(app);
+  }
+
+  try {
+    const data = await apiRequest<OwnerBerandaResponse>('/api/owner/beranda');
+    const contentEl = app.querySelector('#o2-content');
+    if (contentEl && (!cached || JSON.stringify(cached) !== JSON.stringify(data))) {
+      contentEl.innerHTML = renderBody(data);
+      contentEl.querySelectorAll<HTMLElement>('[data-nav]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const target = el.getAttribute('data-nav');
+          if (target) navigate(target);
+        });
+      });
+      wireCopy(contentEl);
+    }
+    prefetchApi(['/api/members?q=&filter=semua', '/api/pengingat', '/api/settings']);
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 401) {
       navigate('/admin/masuk', true);
       return;
     }
-    app.innerHTML = `<main class="p-6 text-center text-sm text-[var(--color-danger-600)]">Gagal memuat beranda.</main>`;
+    if (!cached) {
+      app.innerHTML = `<main class="p-6 text-center text-sm text-[var(--color-danger-600)]">Gagal memuat beranda.</main>`;
+    }
   }
 }
 
