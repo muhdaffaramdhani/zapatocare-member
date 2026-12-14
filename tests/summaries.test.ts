@@ -7,13 +7,13 @@ import {
 import { requireEnv } from '../api/_lib/env.js';
 import { decryptQrPayload } from '../api/_lib/qr.js';
 import { getSupabaseAdmin } from '../api/_lib/supabase.js';
-import berandaHandler from '../api/owner/beranda.js';
-import dashboardHandler from '../api/owner/dashboard.js';
-import ownerMasukHandler from '../api/owner/masuk.js';
-import kartuHandler from '../api/pelanggan/kartu.js';
-import riwayatHandler from '../api/pelanggan/riwayat.js';
-import pengingatHandler from '../api/pengingat/index.js';
-import settingsHandler from '../api/settings/index.js';
+import berandaHandler from '../api/_handlers/owner/beranda.js';
+import dashboardHandler from '../api/_handlers/owner/dashboard.js';
+import ownerMasukHandler from '../api/_handlers/owner/masuk.js';
+import kartuHandler from '../api/_handlers/pelanggan/kartu.js';
+import riwayatHandler from '../api/_handlers/pelanggan/riwayat.js';
+import pengingatHandler from '../api/_handlers/pengingat/index.js';
+import settingsHandler from '../api/_handlers/settings/index.js';
 import type { SettingsData } from '../src/shared/types.js';
 import { extractCookiePair, invokeHandler, loadLocalEnvForTests } from './helpers/mock-http.js';
 

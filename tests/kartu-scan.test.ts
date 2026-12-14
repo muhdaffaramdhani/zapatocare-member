@@ -4,10 +4,10 @@ import { requireEnv } from '../api/_lib/env.js';
 import { addDaysYmd, getJakartaToday } from '../api/_lib/member-helpers.js';
 import { encryptQrPayload } from '../api/_lib/qr.js';
 import { getSupabaseAdmin } from '../api/_lib/supabase.js';
-import updateKartuHandler from '../api/kartu/[id].js';
-import terbitkanKartuHandler from '../api/members/[kode]/kartu.js';
-import ownerMasukHandler from '../api/owner/masuk.js';
-import scanHandler from '../api/owner/scan.js';
+import updateKartuHandler from '../api/_handlers/kartu/[id].js';
+import terbitkanKartuHandler from '../api/_handlers/members/[kode]/kartu.js';
+import ownerMasukHandler from '../api/_handlers/owner/masuk.js';
+import scanHandler from '../api/_handlers/owner/scan.js';
 import { extractCookiePair, invokeHandler, loadLocalEnvForTests } from './helpers/mock-http.js';
 
 loadLocalEnvForTests();

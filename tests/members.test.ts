@@ -3,10 +3,10 @@ import { OWNER_COOKIE_NAME, signCustomerToken, CUSTOMER_COOKIE_NAME } from '../a
 import { requireEnv } from '../api/_lib/env.js';
 import { decryptQrPayload } from '../api/_lib/qr.js';
 import { getSupabaseAdmin } from '../api/_lib/supabase.js';
-import membersIndexHandler from '../api/members/index.js';
-import memberDetailHandler from '../api/members/[kode].js';
-import resetPinHandler from '../api/members/[kode]/reset-pin.js';
-import ownerMasukHandler from '../api/owner/masuk.js';
+import membersIndexHandler from '../api/_handlers/members/index.js';
+import memberDetailHandler from '../api/_handlers/members/[kode].js';
+import resetPinHandler from '../api/_handlers/members/[kode]/reset-pin.js';
+import ownerMasukHandler from '../api/_handlers/owner/masuk.js';
 import { extractCookiePair, invokeHandler, loadLocalEnvForTests } from './helpers/mock-http.js';
 
 loadLocalEnvForTests();

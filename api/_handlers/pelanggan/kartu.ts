@@ -1,14 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { sendError, sendJson } from '../_lib/http.js';
+import { sendError, sendJson } from '../../_lib/http.js';
 import {
   type MemberRow,
   type TransactionRow,
   computeMemberSummary,
   fetchSettings,
-} from '../_lib/member-helpers.js';
-import { encryptQrPayload } from '../_lib/qr.js';
-import { ensureMethod, requireCustomerSession } from '../_lib/session.js';
-import { getSupabaseAdmin } from '../_lib/supabase.js';
+} from '../../_lib/member-helpers.js';
+import { encryptQrPayload } from '../../_lib/qr.js';
+import { ensureMethod, requireCustomerSession } from '../../_lib/session.js';
+import { getSupabaseAdmin } from '../../_lib/supabase.js';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (!ensureMethod(req, res, 'GET')) return;

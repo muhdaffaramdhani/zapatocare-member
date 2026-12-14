@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { normalizeMemberCode } from '../../_lib/auth.js';
-import { sendError, sendJson } from '../../_lib/http.js';
-import { getRouteParam } from '../../_lib/member-helpers.js';
-import { ensureMethod, requireOwnerSession } from '../../_lib/session.js';
-import { getSupabaseAdmin } from '../../_lib/supabase.js';
+import { normalizeMemberCode } from '../../../_lib/auth.js';
+import { sendError, sendJson } from '../../../_lib/http.js';
+import { getRouteParam } from '../../../_lib/member-helpers.js';
+import { ensureMethod, requireOwnerSession } from '../../../_lib/session.js';
+import { getSupabaseAdmin } from '../../../_lib/supabase.js';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (!ensureMethod(req, res, 'POST')) return;

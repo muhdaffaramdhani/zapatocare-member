@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { hashPin, isValidPin, verifyPin } from '../_lib/auth.js';
-import { readJsonBody, sendError, sendJson } from '../_lib/http.js';
-import { ensureMethod, requireOwnerSession } from '../_lib/session.js';
-import { getSupabaseAdmin } from '../_lib/supabase.js';
+import { hashPin, isValidPin, verifyPin } from '../../_lib/auth.js';
+import { readJsonBody, sendError, sendJson } from '../../_lib/http.js';
+import { ensureMethod, requireCustomerSession } from '../../_lib/session.js';
+import { getSupabaseAdmin } from '../../_lib/supabase.js';
 
 interface UbahPinBody {
   pin_lama?: unknown;
@@ -11,7 +11,8 @@ interface UbahPinBody {
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (!ensureMethod(req, res, 'POST')) return;
-  if (!(await requireOwnerSession(req, res))) return;
+  const session = await requireCustomerSession(req, res);
+  if (!session) return;
 
   try {
     const body = await readJsonBody<UbahPinBody>(req);
@@ -21,18 +22,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
 
     const supabase = getSupabaseAdmin();
-    const { data: owner, error } = await supabase
-      .from('owner_auth')
-      .select('pin_hash')
-      .eq('id', 1)
-      .single();
+    const { data: member, error } = await supabase
+      .from('members')
+      .select('id, pin_hash')
+      .eq('id', session.memberId)
+      .maybeSingle();
 
-    if (error || !owner) {
-      sendError(res, 500, 'OWNER_BELUM_DISETUP', 'Akun owner belum diinisialisasi.');
+    if (error || !member || !member.pin_hash) {
+      sendError(res, 401, 'TIDAK_TEROTORISASI', 'Akun member tidak valid.');
       return;
     }
 
-    const match = await verifyPin(body.pin_lama, owner.pin_hash);
+    const match = await verifyPin(body.pin_lama, member.pin_hash);
     if (!match) {
       sendError(res, 401, 'PIN_SALAH', 'PIN lama salah.');
       return;
@@ -40,13 +41,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
     const newHash = await hashPin(body.pin_baru);
     const { error: updateError } = await supabase
-      .from('owner_auth')
-      .update({
-        pin_hash: newHash,
-        pin_gagal: 0,
-        pin_terkunci_sampai: null,
-      })
-      .eq('id', 1);
+      .from('members')
+      .update({ pin_hash: newHash, pin_gagal: 0, pin_terkunci_sampai: null })
+      .eq('id', member.id);
 
     if (updateError) {
       sendError(res, 500, 'GAGAL_SIMPAN', 'Gagal menyimpan PIN baru.');
@@ -55,7 +52,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
     sendJson(res, 200, { ok: true });
   } catch (err) {
-    console.error('owner/ubah-pin error:', err);
+    console.error('pelanggan/ubah-pin error:', err);
     sendError(res, 500, 'KESALAHAN_SERVER', 'Terjadi kesalahan pada server.');
   }
 }

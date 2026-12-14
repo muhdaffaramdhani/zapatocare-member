@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { OWNER_COOKIE_NAME } from '../api/_lib/auth.js';
 import { requireEnv } from '../api/_lib/env.js';
-import masukHandler from '../api/owner/masuk.js';
-import keluarHandler from '../api/owner/keluar.js';
-import ubahPinHandler from '../api/owner/ubah-pin.js';
+import masukHandler from '../api/_handlers/owner/masuk.js';
+import keluarHandler from '../api/_handlers/owner/keluar.js';
+import ubahPinHandler from '../api/_handlers/owner/ubah-pin.js';
 import { extractCookiePair, invokeHandler, loadLocalEnvForTests } from './helpers/mock-http.js';
 
 loadLocalEnvForTests();
