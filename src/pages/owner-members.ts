@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { ApiClientError, apiRequest } from '../lib/api.js';
+import { downloadPrintableCardPng } from '../lib/print-card.js';
 import { navigate } from '../lib/router.js';
 import { formatPoin, formatRupiah, formatTanggal } from '../shared/format.js';
 import type { CaraKartuFisik, JenisKartuFisik, MetodePembayaran } from '../shared/types.js';
@@ -55,6 +56,8 @@ export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): P
             </button>
             <button id="o4-edit-open" type="button" class="btn-pill btn-secondary">Ubah Info</button>
             <button id="o4-card-open" type="button" class="btn-pill btn-secondary" ${data.status !== 'aktif' ? 'disabled' : ''}>Kartu Fisik</button>
+            <button id="o4-dl-horiz" type="button" class="btn-pill btn-ghost text-xs">Unduh Kartu PNG</button>
+            <button id="o4-dl-vert" type="button" class="btn-pill btn-ghost text-xs">Unduh Tag PNG</button>
             <button id="o4-reset-pin" type="button" class="btn-pill btn-ghost col-span-2">Reset PIN Member</button>
           </div>
 
@@ -205,6 +208,24 @@ export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): P
           errEl.classList.remove('hidden');
         }
       }
+    });
+
+    app.querySelector('#o4-dl-horiz')?.addEventListener('click', () => {
+      void downloadPrintableCardPng({
+        kode: data.kode,
+        nama: data.nama,
+        qrPayload: data.qr,
+        orientation: 'horizontal',
+      });
+    });
+
+    app.querySelector('#o4-dl-vert')?.addEventListener('click', () => {
+      void downloadPrintableCardPng({
+        kode: data.kode,
+        nama: data.nama,
+        qrPayload: data.qr,
+        orientation: 'vertical',
+      });
     });
 
     app.querySelector('#o4-reset-pin')?.addEventListener('click', async () => {
