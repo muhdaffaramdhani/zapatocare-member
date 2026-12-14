@@ -6,7 +6,15 @@
       "destination": "/api/router"
     },
     {
-      "source": "/((?!api/|assets/|manifest\\.webmanifest|sw\\.js).*)",
+      "source": "/admin",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/(.*)",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/((?!api/|assets/|manifest\\.webmanifest|admin-manifest\\.webmanifest|admin\\.html|sw\\.js).*)",
       "destination": "/index.html"
     }
   ]

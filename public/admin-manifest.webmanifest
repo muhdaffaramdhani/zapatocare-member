@@ -1,0 +1,26 @@
+{
+  "id": "/admin",
+  "name": "ZapatoCare Admin",
+  "short_name": "ZC Admin",
+  "description": "Portal kasir dan manajemen member ZapatoCare",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#FAFBFC",
+  "theme_color": "#0066CC",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

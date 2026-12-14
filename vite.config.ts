@@ -28,6 +28,13 @@ function devApiPlugin(): Plugin {
     name: 'zapatocare-dev-api',
     configureServer(server) {
       loadLocalEnv();
+      server.middlewares.use((req, _res, next) => {
+        const urlPath = (req.url ?? '').split('?')[0];
+        if (urlPath === '/admin' || urlPath.startsWith('/admin/')) {
+          req.url = '/admin.html';
+        }
+        next();
+      });
       server.middlewares.use('/api', async (req, res, next) => {
         try {
           const mod = await server.ssrLoadModule('/api/router.ts');
@@ -53,5 +60,11 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        main: path.resolve(process.cwd(), 'index.html'),
+        admin: path.resolve(process.cwd(), 'admin.html'),
+      },
+    },
   },
 });
