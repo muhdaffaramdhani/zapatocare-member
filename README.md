@@ -8,33 +8,41 @@ Platform keanggotaan digital berbasis QR dan poin untuk **ZapatoCare** (Sneaker 
 
 ### 1. Portal Pelanggan (`ZC Member` — Mobile)
 
-| Masuk Pelanggan | Buat PIN Awal | Kartu Member & QR | Riwayat Poin | Akun & Panduan PWA |
-| :---: | :---: | :---: | :---: | :---: |
-| <img src="tests/screenshots/01-c1-masuk-pelanggan.png" alt="Masuk Pelanggan" width="180" /> | <img src="tests/screenshots/02-c2-buat-pin.png" alt="Buat PIN" width="180" /> | <img src="tests/screenshots/03-c3-kartu-member.png" alt="Kartu Member" width="180" /> | <img src="tests/screenshots/04-c4-riwayat.png" alt="Riwayat Poin" width="180" /> | <img src="tests/screenshots/05-c5-akun.png" alt="Akun Member" width="180" /> |
+| Masuk Pelanggan | Buat PIN Awal | Kartu Member & QR |
+| :---: | :---: | :---: |
+| <img src="tests/screenshots/01-c1-masuk-pelanggan.png" alt="Masuk Pelanggan" width="170" height="368" /> | <img src="tests/screenshots/02-c2-buat-pin.png" alt="Buat PIN" width="170" height="368" /> | <img src="tests/screenshots/03-c3-kartu-member.png" alt="Kartu Member" width="170" height="368" /> |
+
+| Riwayat Poin | Akun & Panduan PWA |
+| :---: | :---: |
+| <img src="tests/screenshots/04-c4-riwayat.png" alt="Riwayat Poin" width="170" height="368" /> | <img src="tests/screenshots/05-c5-akun.png" alt="Akun Member" width="170" height="368" /> |
 
 ### 2. Portal Admin Mobile (`ZC Admin` — Mobile)
 
 | Masuk Admin | Beranda Kasir | Daftar Member | Detail Member |
 | :---: | :---: | :---: | :---: |
-| <img src="tests/screenshots/06-o1-masuk-owner.png" alt="Masuk Admin Mobile" width="180" /> | <img src="tests/screenshots/07-o2-beranda.png" alt="Beranda Admin Mobile" width="180" /> | <img src="tests/screenshots/08-o7-daftar-member.png" alt="Daftar Member Mobile" width="180" /> | <img src="tests/screenshots/09-o4-detail-member.png" alt="Detail Member Mobile" width="180" /> |
+| <img src="tests/screenshots/06-o1-masuk-owner.png" alt="Masuk Admin Mobile" width="170" height="368" /> | <img src="tests/screenshots/07-o2-beranda.png" alt="Beranda Admin Mobile" width="170" height="368" /> | <img src="tests/screenshots/08-o7-daftar-member.png" alt="Daftar Member Mobile" width="170" height="368" /> | <img src="tests/screenshots/09-o4-detail-member.png" alt="Detail Member Mobile" width="170" height="368" /> |
 
 | Catat Transaksi | Pengingat Member | Pengaturan & Ubah PIN |
 | :---: | :---: | :---: |
-| <img src="tests/screenshots/10-o5-catat-transaksi.png" alt="Catat Transaksi Mobile" width="180" /> | <img src="tests/screenshots/11-o10-pengingat.png" alt="Pengingat Mobile" width="180" /> | <img src="tests/screenshots/12-o11-pengaturan.png" alt="Pengaturan Mobile" width="180" /> |
+| <img src="tests/screenshots/10-o5-catat-transaksi.png" alt="Catat Transaksi Mobile" width="170" height="368" /> | <img src="tests/screenshots/11-o10-pengingat.png" alt="Pengingat Mobile" width="170" height="368" /> | <img src="tests/screenshots/12-o11-pengaturan.png" alt="Pengaturan Mobile" width="170" height="368" /> |
 
 ### 3. Dashboard Admin Desktop (`>= 1024px`)
 
 | Masuk Admin | Dashboard KPI & Grafik |
 | :---: | :---: |
-| <img src="tests/screenshots/13-d0-masuk-admin.png" alt="Masuk Admin Desktop" width="420" /> | <img src="tests/screenshots/14-d1-dashboard.png" alt="Dashboard Admin" width="420" /> |
+| <img src="tests/screenshots/13-d0-masuk-admin.png" alt="Masuk Admin Desktop" width="380" height="238" /> | <img src="tests/screenshots/14-d1-dashboard.png" alt="Dashboard Admin" width="380" height="238" /> |
 
 | Daftar Member | Detail Member & Grafik Poin |
 | :---: | :---: |
-| <img src="tests/screenshots/15-d2-daftar-member.png" alt="Daftar Member Desktop" width="420" /> | <img src="tests/screenshots/16-d3-detail-member.png" alt="Detail Member Desktop" width="420" /> |
+| <img src="tests/screenshots/15-d2-daftar-member.png" alt="Daftar Member Desktop" width="380" height="238" /> | <img src="tests/screenshots/16-d3-detail-member.png" alt="Detail Member Desktop" width="380" height="238" /> |
 
-| Side Sheet Catat Transaksi | Pengingat Member Pasif | Pengaturan Sistem |
-| :---: | :---: | :---: |
-| <img src="tests/screenshots/17-d4-sidesheet-transaksi.png" alt="Side Sheet Catat Transaksi" width="280" /> | <img src="tests/screenshots/18-d5-pengingat.png" alt="Pengingat Admin Desktop" width="280" /> | <img src="tests/screenshots/19-d6-pengaturan.png" alt="Pengaturan Admin Desktop" width="280" /> |
+| Side Sheet Catat Transaksi | Pengingat Member Pasif |
+| :---: | :---: |
+| <img src="tests/screenshots/17-d4-sidesheet-transaksi.png" alt="Side Sheet Catat Transaksi" width="380" height="238" /> | <img src="tests/screenshots/18-d5-pengingat.png" alt="Pengingat Admin Desktop" width="380" height="238" /> |
+
+| Pengaturan Sistem |
+| :---: |
+| <img src="tests/screenshots/19-d6-pengaturan.png" alt="Pengaturan Admin Desktop" width="380" height="238" /> |
 
 ---
 
