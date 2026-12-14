@@ -1,6 +1,6 @@
 import './styles/tokens.css';
 import './styles/components.css';
-import { type RouteMatch, matchRoute, subscribeRouter } from './lib/router.js';
+import { type RouteMatch, isDesktopViewport, matchRoute, subscribeRouter } from './lib/router.js';
 import {
   renderCustomerAccount,
   renderCustomerCard,
@@ -8,6 +8,14 @@ import {
   renderCustomerLogin,
 } from './pages/customer.js';
 import { renderOwnerHome, renderOwnerLogin, renderOwnerScan } from './pages/owner-auth-home.js';
+import {
+  renderDesktopDashboard,
+  renderDesktopLogin,
+  renderDesktopMemberDetail,
+  renderDesktopMembers,
+  renderDesktopReminders,
+  renderDesktopSettings,
+} from './pages/owner-desktop.js';
 import {
   renderOwnerMemberDetail,
   renderOwnerMemberNew,
@@ -18,6 +26,7 @@ import {
 } from './pages/owner-members.js';
 
 let cleanupActiveScreen: (() => void) | null = null;
+let lastDesktopMode = isDesktopViewport();
 
 function renderApp(route: RouteMatch): void {
   const app = document.querySelector<HTMLDivElement>('#app');
@@ -27,6 +36,8 @@ function renderApp(route: RouteMatch): void {
     cleanupActiveScreen();
     cleanupActiveScreen = null;
   }
+
+  const desktop = isDesktopViewport();
 
   switch (route.name) {
     case 'customer-login':
@@ -42,34 +53,50 @@ function renderApp(route: RouteMatch): void {
       void renderCustomerAccount(app);
       break;
     case 'owner-login':
-      renderOwnerLogin(app);
+      if (desktop) renderDesktopLogin(app);
+      else renderOwnerLogin(app);
       break;
     case 'owner-home':
-      void renderOwnerHome(app);
+      if (desktop) void renderDesktopDashboard(app);
+      else void renderOwnerHome(app);
       break;
     case 'owner-scan':
       cleanupActiveScreen = renderOwnerScan(app);
       break;
     case 'owner-members':
-      void renderOwnerMembersList(app);
+      if (desktop) void renderDesktopMembers(app);
+      else void renderOwnerMembersList(app);
       break;
     case 'owner-member-new':
-      renderOwnerMemberNew(app);
+      if (desktop) void renderDesktopMembers(app);
+      else renderOwnerMemberNew(app);
       break;
     case 'owner-member-detail':
-      void renderOwnerMemberDetail(app, route.params.kode ?? '');
+      if (desktop) void renderDesktopMemberDetail(app, route.params.kode ?? '');
+      else void renderOwnerMemberDetail(app, route.params.kode ?? '');
       break;
     case 'owner-transaksi':
-      void renderOwnerTransaksi(app, route.params.kode ?? '');
+      if (desktop) void renderDesktopMemberDetail(app, route.params.kode ?? '', true);
+      else void renderOwnerTransaksi(app, route.params.kode ?? '');
       break;
     case 'owner-pengingat':
-      void renderOwnerReminders(app);
+      if (desktop) void renderDesktopReminders(app);
+      else void renderOwnerReminders(app);
       break;
     case 'owner-pengaturan':
-      void renderOwnerSettings(app);
+      if (desktop) void renderDesktopSettings(app);
+      else void renderOwnerSettings(app);
       break;
   }
 }
+
+window.addEventListener('resize', () => {
+  const nextDesktop = isDesktopViewport();
+  if (nextDesktop !== lastDesktopMode) {
+    lastDesktopMode = nextDesktop;
+    renderApp(matchRoute());
+  }
+});
 
 subscribeRouter((route) => renderApp(route));
 renderApp(matchRoute());
