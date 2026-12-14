@@ -11,11 +11,13 @@ import {
   verifyPin,
 } from '../../_lib/auth.js';
 import { appendSetCookie, readJsonBody, sendError, sendJson } from '../../_lib/http.js';
+import { decryptQrPayload } from '../../_lib/qr.js';
 import { ensureMethod } from '../../_lib/session.js';
 import { getSupabaseAdmin } from '../../_lib/supabase.js';
 
 interface PelangganMasukBody {
   kode?: unknown;
+  token?: unknown;
   pin?: unknown;
 }
 
@@ -26,7 +28,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   try {
     const body = await readJsonBody<PelangganMasukBody>(req);
-    const kode = normalizeMemberCode(body.kode);
+    const decodedToken =
+      typeof body.token === 'string' && body.token.trim()
+        ? decryptQrPayload(body.token.trim())
+        : null;
+    const kode = decodedToken ? decodedToken.kode : normalizeMemberCode(body.kode);
     if (!kode) {
       sendError(res, 401, 'KREDENSIAL_SALAH', UNIFORM_AUTH_ERROR);
       return;

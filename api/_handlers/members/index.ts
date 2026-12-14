@@ -130,14 +130,15 @@ async function handleCreateMember(req: IncomingMessage, res: ServerResponse): Pr
       return;
     }
 
+    const qr = encryptQrPayload(created.kode, created.qr_versi);
     sendJson(res, 201, {
       id: created.id,
       kode: created.kode,
       nama: created.nama,
       status: created.status,
       qr_versi: created.qr_versi,
-      link_kartu: `/masuk?kode=${created.kode}`,
-      qr: encryptQrPayload(created.kode, created.qr_versi),
+      link_kartu: `/masuk?t=${encodeURIComponent(qr)}`,
+      qr,
     });
   } catch (err) {
     console.error('POST /api/members error:', err);

@@ -151,6 +151,7 @@ function openDraggableBottomSheet(
 const LAST_KODE_KEY = 'zapatocare_last_kode';
 
 export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
+  let linkToken = route.query.get('t')?.trim() ?? '';
   const queryKode = extractSixCharCode(route.query.get('kode'));
   const savedKode = extractSixCharCode(localStorage.getItem(LAST_KODE_KEY));
   const initialKode = queryKode || savedKode;
@@ -236,6 +237,9 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
             body: { kode: pendingKode, pin, pin_ulang: pinUlang },
           });
           await apiRequest('/api/pelanggan/keluar', { method: 'POST' }).catch(() => undefined);
+          linkToken = '';
+          const created6 = extractSixCharCode(pendingKode);
+          if (created6) localStorage.setItem(LAST_KODE_KEY, created6);
           mode = 'login';
           loginNotice = 'PIN berhasil dibuat. Silakan masuk dengan PIN baru kamu.';
           render();
@@ -279,23 +283,33 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
                 : ''
             }
 
-            <div class="space-y-1.5">
-              <label for="c1-kode" class="block text-xs font-semibold">Kode member</label>
-              <div class="flex items-center h-[52px] rounded-[var(--radius-lg)] border border-[var(--color-neutral-200)] bg-[var(--color-neutral-25)] px-4 gap-3 focus-within:bg-white focus-within:border-[var(--color-primary-500)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)] transition-all">
-                <span class="text-sm font-semibold text-[var(--color-neutral-600)]">ZC-</span>
-                <span class="w-px h-6 bg-[var(--color-neutral-200)]"></span>
-                <input
-                  id="c1-kode"
-                  type="text"
-                  maxlength="6"
-                  value="${escapeHtml(initialKode)}"
-                  placeholder="8F3K2Q"
-                  autocomplete="off"
-                  class="w-full bg-transparent font-mono-tabular font-bold text-base uppercase tracking-wider outline-none"
-                />
-              </div>
-              <p class="text-xs text-[var(--color-neutral-500)]">Kode ada di link dan kartu dari ZapatoCare</p>
-            </div>
+            ${
+              linkToken
+                ? `<div class="rounded-[var(--radius-lg)] border border-[var(--color-primary-200)] bg-[var(--color-primary-50)] px-4 py-3 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 text-xs font-semibold text-[var(--color-primary-800)]">
+                      <svg viewBox="0 0 24 24" class="w-4 h-4 text-[var(--color-primary-600)] shrink-0" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                      <span>Link member terverifikasi</span>
+                    </div>
+                    <button id="c1-clear-token" type="button" class="text-[11px] font-semibold text-[var(--color-primary-600)] hover:underline cursor-pointer">Ganti kode</button>
+                  </div>`
+                : `<div class="space-y-1.5">
+                    <label for="c1-kode" class="block text-xs font-semibold">Kode member</label>
+                    <div class="flex items-center h-[52px] rounded-[var(--radius-lg)] border border-[var(--color-neutral-200)] bg-[var(--color-neutral-25)] px-4 gap-3 focus-within:bg-white focus-within:border-[var(--color-primary-500)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)] transition-all">
+                      <span class="text-sm font-semibold text-[var(--color-neutral-600)]">ZC-</span>
+                      <span class="w-px h-6 bg-[var(--color-neutral-200)]"></span>
+                      <input
+                        id="c1-kode"
+                        type="text"
+                        maxlength="6"
+                        value="${escapeHtml(extractSixCharCode(pendingKode) || initialKode)}"
+                        placeholder="8F3K2Q"
+                        autocomplete="off"
+                        class="w-full bg-transparent font-mono-tabular font-bold text-base uppercase tracking-wider outline-none"
+                      />
+                    </div>
+                    <p class="text-xs text-[var(--color-neutral-500)]">Kode ada di link dan kartu dari ZapatoCare</p>
+                  </div>`
+            }
 
             ${renderPinBoxesHtml('c1-pin', 'PIN (6 digit)')}
 
@@ -344,13 +358,18 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
       });
     });
 
+    app.querySelector('#c1-clear-token')?.addEventListener('click', () => {
+      linkToken = '';
+      render();
+    });
+
     app.querySelector('#c1-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!kodeInput || !pinInput || !errEl || !btn) return;
-      const code6 = kodeInput.value.trim().toUpperCase();
+      if (!pinInput || !errEl || !btn) return;
+      const code6 = kodeInput ? kodeInput.value.trim().toUpperCase() : '';
       const pin = pinInput.value;
 
-      if (!/^[A-Z0-9]{6}$/.test(code6)) {
+      if (!linkToken && !/^[A-Z0-9]{6}$/.test(code6)) {
         errEl.textContent = 'Masukkan 6 karakter kode member setelah ZC-.';
         errEl.classList.remove('hidden');
         return;
@@ -367,18 +386,19 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
           nama: string;
         }>('/api/pelanggan/masuk', {
           method: 'POST',
-          body: { kode: `ZC-${code6}`, pin },
+          body: linkToken ? { token: linkToken, pin } : { kode: `ZC-${code6}`, pin },
         });
 
+        const resolved6 = extractSixCharCode(res.kode) || code6;
+        if (resolved6) localStorage.setItem(LAST_KODE_KEY, resolved6);
+
         if (res.perlu_buat_pin) {
-          localStorage.setItem(LAST_KODE_KEY, code6);
           pendingKode = res.kode;
           pendingNama = res.nama;
           mode = 'create-pin';
           render();
           return;
         }
-        localStorage.setItem(LAST_KODE_KEY, code6);
         navigate('/kartu', true);
       } catch (err) {
         errEl.textContent =
@@ -392,12 +412,19 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
 
   render();
 
-  if (initialKode.length === 6) {
+  if (linkToken || initialKode.length === 6) {
     void apiRequest<{ perlu_buat_pin?: boolean; kode?: string; nama?: string }>(
       '/api/pelanggan/masuk',
-      { method: 'POST', body: { kode: `ZC-${initialKode}` } }
+      {
+        method: 'POST',
+        body: linkToken ? { token: linkToken } : { kode: `ZC-${initialKode}` },
+      }
     )
       .then((res) => {
+        if (res.kode) {
+          const code6 = extractSixCharCode(res.kode);
+          if (code6) localStorage.setItem(LAST_KODE_KEY, code6);
+        }
         if (res.perlu_buat_pin) {
           pendingKode = res.kode ?? `ZC-${initialKode}`;
           pendingNama = res.nama ?? '';

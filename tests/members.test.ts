@@ -82,7 +82,9 @@ async function runTests(): Promise<void> {
     assert.equal(createRes.status, 201);
     assert.match(createRes.body.kode, /^ZC-[A-Z0-9]{6}$/);
     createdKode = createRes.body.kode;
-    assert.equal(createRes.body.link_kartu, `/masuk?kode=${createdKode}`);
+    assert.ok(createRes.body.link_kartu.startsWith('/masuk?t=v1.'));
+    const linkToken = decodeURIComponent(createRes.body.link_kartu.split('?t=')[1] ?? '');
+    assert.deepEqual(decryptQrPayload(linkToken), { kode: createdKode, qrVersi: 1 });
     assert.deepEqual(decryptQrPayload(createRes.body.qr), { kode: createdKode, qrVersi: 1 });
     passed += 1;
     console.log('✓ A-12: POST /api/members menghasilkan kode acak, link, dan QR terenkripsi');
