@@ -456,8 +456,9 @@ export async function renderCustomerCard(app: HTMLElement): Promise<void> {
   `;
   bindNavButtons(app);
 
-  try {
-    const data = await apiRequest<KartuResponse>('/api/pelanggan/kartu');
+  const KARTU_CACHE_KEY = 'zapatocare_kartu_cache';
+
+  const renderCardView = async (data: KartuResponse) => {
     sessionStorage.setItem(
       'zapatocare_profile_cache',
       JSON.stringify({ nama: data.nama, kode: data.kode, status: data.status })
@@ -670,7 +671,7 @@ export async function renderCustomerCard(app: HTMLElement): Promise<void> {
           </div>
           <div class="rounded-[var(--radius-md)] bg-[var(--color-primary-50)] text-[var(--color-primary-800)] px-3.5 py-2.5 text-xs flex items-center gap-2.5">
             <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 text-[var(--color-primary-600)]" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-            <span>Tunjukkan QR ini ke kasir ZapatoCare.</span>
+            <span>Tunjukkan QR ini saat bertransaksi di ZapatoCare.</span>
           </div>
           <button id="c3-qr-close" type="button" class="btn-pill btn-primary w-full font-semibold">Selesai</button>
         `;
@@ -678,22 +679,59 @@ export async function renderCustomerCard(app: HTMLElement): Promise<void> {
         body.querySelector('#c3-qr-close')?.addEventListener('click', close);
       });
     });
-  } catch (err) {
-    if (err instanceof ApiClientError && err.status === 401) {
-      navigate('/masuk', true);
-      return;
+  };
+
+  let cachedRaw = '';
+  try {
+    cachedRaw = sessionStorage.getItem(KARTU_CACHE_KEY) ?? '';
+    if (cachedRaw) {
+      await renderCardView(JSON.parse(cachedRaw) as KartuResponse);
     }
+  } catch {
+    cachedRaw = '';
+  }
+
+  if (!cachedRaw) {
     app.innerHTML = `
-      <main class="min-h-screen px-5 pt-12 pb-28 flex justify-center">
-        <div class="card-surface p-6 max-w-[390px] w-full text-center space-y-3 self-start">
-          <p class="text-sm text-[var(--color-danger-600)]">${escapeHtml(err instanceof Error ? err.message : 'Gagal memuat kartu.')}</p>
-          <button id="c3-retry" type="button" class="btn-pill btn-primary">Coba Lagi</button>
+      <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${pageBgStyle()}">
+        <div class="w-full max-w-[390px] space-y-5">
+          <div class="animate-pulse space-y-4">
+            <div class="h-12 bg-[var(--color-neutral-100)] rounded-[var(--radius-lg)] w-1/2"></div>
+            <div class="h-56 bg-[var(--color-neutral-100)] rounded-[var(--radius-xl)]"></div>
+            <div class="h-32 bg-[var(--color-neutral-100)] rounded-[var(--radius-xl)]"></div>
+          </div>
         </div>
         ${renderCustomerTabBar('kartu')}
       </main>
     `;
     bindNavButtons(app);
-    app.querySelector('#c3-retry')?.addEventListener('click', () => void renderCustomerCard(app));
+  }
+
+  try {
+    const fresh = await apiRequest<KartuResponse>('/api/pelanggan/kartu');
+    const freshRaw = JSON.stringify(fresh);
+    sessionStorage.setItem(KARTU_CACHE_KEY, freshRaw);
+    if (freshRaw !== cachedRaw && window.location.pathname === '/kartu') {
+      await renderCardView(fresh);
+    }
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 401) {
+      navigate('/masuk', true);
+      return;
+    }
+    if (!cachedRaw) {
+      app.innerHTML = `
+        <main class="min-h-screen px-5 pt-12 pb-28 flex justify-center">
+          <div class="card-surface p-6 max-w-[390px] w-full text-center space-y-3 self-start">
+            <p class="text-sm text-[var(--color-danger-600)]">${escapeHtml(err instanceof Error ? err.message : 'Gagal memuat kartu.')}</p>
+            <button id="c3-retry" type="button" class="btn-pill btn-primary">Coba Lagi</button>
+          </div>
+          ${renderCustomerTabBar('kartu')}
+        </main>
+      `;
+      bindNavButtons(app);
+      app.querySelector('#c3-retry')?.addEventListener('click', () => void renderCustomerCard(app));
+    }
   }
 }
 
@@ -734,14 +772,23 @@ export async function renderCustomerHistory(app: HTMLElement): Promise<void> {
     requestAnimationFrame(() => syncSegmentedThumb(segWrap, '.segmented-thumb'));
   }
 
+  const RIWAYAT_CACHE_KEY = 'zapatocare_riwayat_cache';
+  let currentRes: RiwayatResponse | null = null;
+  let cachedRaw = '';
   try {
-    const res = await apiRequest<RiwayatResponse>('/api/pelanggan/riwayat?jenis=semua');
+    cachedRaw = sessionStorage.getItem(RIWAYAT_CACHE_KEY) ?? '';
+    if (cachedRaw) {
+      currentRes = JSON.parse(cachedRaw) as RiwayatResponse;
+    }
+  } catch {
+    cachedRaw = '';
+  }
 
-    const renderGroups = () => {
-      const container = app.querySelector('#c4-content');
-      if (!container) return;
+  const renderGroups = () => {
+    const container = app.querySelector('#c4-content');
+    if (!container || !currentRes) return;
 
-      const filteredGroups = res.groups
+    const filteredGroups = currentRes.groups
         .map((g) => ({
           bulan: g.bulan,
           items: g.items.filter((item) => {
@@ -822,8 +869,6 @@ export async function renderCustomerHistory(app: HTMLElement): Promise<void> {
         `<p class="text-center text-[11px] text-[var(--color-neutral-500)] pt-1">Poin hangus 365 hari setelah transaksi.</p>`;
     };
 
-    renderGroups();
-
     app.querySelectorAll<HTMLElement>('[data-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const next = btn.getAttribute('data-filter');
@@ -835,12 +880,25 @@ export async function renderCustomerHistory(app: HTMLElement): Promise<void> {
         }
       });
     });
-  } catch (err) {
-    if (err instanceof ApiClientError && err.status === 401) {
-      navigate('/masuk', true);
+
+    if (currentRes) {
+      renderGroups();
+    }
+
+    try {
+      const fresh = await apiRequest<RiwayatResponse>('/api/pelanggan/riwayat?jenis=semua');
+      const freshRaw = JSON.stringify(fresh);
+      sessionStorage.setItem(RIWAYAT_CACHE_KEY, freshRaw);
+      if (freshRaw !== cachedRaw && window.location.pathname === '/riwayat') {
+        currentRes = fresh;
+        renderGroups();
+      }
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        navigate('/masuk', true);
+      }
     }
   }
-}
 
 /**
  * C5 Akun
@@ -1169,6 +1227,9 @@ export async function renderCustomerAccount(app: HTMLElement): Promise<void> {
       body.querySelector('#c5-logout-cancel')?.addEventListener('click', close);
       body.querySelector('#c5-logout-confirm')?.addEventListener('click', async () => {
         await apiRequest('/api/pelanggan/keluar', { method: 'POST' });
+        sessionStorage.removeItem('zapatocare_profile_cache');
+        sessionStorage.removeItem('zapatocare_kartu_cache');
+        sessionStorage.removeItem('zapatocare_riwayat_cache');
         close();
         navigate('/masuk', true);
       });
