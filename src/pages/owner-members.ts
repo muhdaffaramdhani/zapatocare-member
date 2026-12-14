@@ -622,56 +622,102 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
     let lastPreview: TransaksiPreviewResponse | null = null;
 
     app.innerHTML = `
-      <main class="min-h-screen px-5 pt-10 pb-16 flex justify-center" style="${ownerPageBgStyle()}">
-        <div class="w-full max-w-[390px] space-y-5">
-          <header class="flex items-center gap-3">
-            <button type="button" data-nav="/admin/member/${escapeHtml(member.kode)}" class="w-11 h-11 rounded-full bg-white border border-[var(--color-neutral-200)] flex items-center justify-center cursor-pointer" aria-label="Kembali">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+      <main class="min-h-screen px-5 pt-8 pb-16 flex justify-center" style="${ownerPageBgStyle()}">
+        <div class="w-full max-w-[390px] space-y-4">
+          <header class="flex items-center justify-between">
+            <button type="button" data-nav="/admin/member/${escapeHtml(member.kode)}" class="w-9 h-9 rounded-full hover:bg-[var(--color-neutral-100)] flex items-center justify-center text-[var(--color-neutral-700)] cursor-pointer" aria-label="Kembali">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
             </button>
-            <div>
-              <h1 class="text-xl font-bold">Catat Transaksi</h1>
-              <p class="text-xs text-[var(--color-neutral-500)]">${escapeHtml(member.nama)} · <span class="font-mono-tabular">${formatPoin(member.poin_aktif)}</span></p>
-            </div>
+            <h1 class="text-sm font-bold text-[var(--color-neutral-900)]">Catat Transaksi</h1>
+            <span class="w-9"></span>
           </header>
 
-          <form id="o5-form" class="card-surface p-5 space-y-4">
-            <div class="space-y-1.5">
-              <label for="o5-harga" class="text-xs font-semibold">Harga Jasa (kelipatan Rp500)</label>
-              <input id="o5-harga" type="number" step="500" min="500" placeholder="35000" class="input-field font-mono-tabular font-bold" required />
+          <div class="rounded-[var(--radius-lg)] bg-white border border-[var(--color-neutral-100)] px-3.5 py-3 flex items-center justify-between gap-3 shadow-xs">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-full bg-[var(--color-primary-600)] text-white text-sm font-bold flex items-center justify-center shrink-0">
+                ${escapeHtml(member.nama.charAt(0).toUpperCase())}
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--color-neutral-900)] truncate">${escapeHtml(member.nama)}</div>
+                <div class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(member.kode)}</div>
+              </div>
             </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 whitespace-nowrap shrink-0">
+              ${formatPoin(member.poin_aktif)}
+            </span>
+          </div>
 
-            <div class="space-y-1.5">
-              <label class="text-xs font-semibold">Metode Pembayaran</label>
-              <div class="segmented-control w-full">
-                <span id="o5-seg-thumb" class="segmented-thumb"></span>
-                <button type="button" data-metode="cash" class="segmented-item flex-1 is-active">Cash</button>
-                <button type="button" data-metode="qris" class="segmented-item flex-1">QRIS</button>
+          <form id="o5-form" class="card-surface p-5 space-y-4">
+            <div>
+              <label for="o5-harga" class="text-xs font-semibold text-[var(--color-neutral-700)] block mb-1.5">Harga jasa</label>
+              <div class="flex items-center rounded-[var(--radius-md)] border border-[var(--color-neutral-200)] bg-white focus-within:border-[var(--color-primary-600)] focus-within:ring-2 focus-within:ring-[var(--color-primary-100)] transition-all overflow-hidden">
+                <span class="pl-3.5 pr-2.5 py-2.5 text-xs font-semibold text-[var(--color-neutral-500)] border-r border-[var(--color-neutral-200)] select-none">Rp</span>
+                <input id="o5-harga" type="number" step="500" min="500" placeholder="35000" class="w-full px-3 py-2.5 text-sm font-mono-tabular font-semibold text-[var(--color-neutral-900)] outline-none bg-transparent" required />
               </div>
             </div>
 
-            <div class="space-y-2 pt-1">
-              <label class="flex items-center justify-between text-xs font-semibold cursor-pointer">
-                <span>Pakai poin untuk potongan</span>
-                <input id="o5-use-point" type="checkbox" class="w-5 h-5 accent-[var(--color-primary-500)]" ${member.poin_aktif === 0 ? 'disabled' : ''} />
+            <div>
+              <label class="text-xs font-semibold text-[var(--color-neutral-700)] block mb-1.5">Metode pembayaran</label>
+              <div class="segmented-control w-full" id="o5-metode-seg">
+                <span id="o5-seg-thumb" class="segmented-thumb"></span>
+                <button type="button" data-metode="cash" class="segmented-item flex-1 text-center is-active">Cash</button>
+                <button type="button" data-metode="qris" class="segmented-item flex-1 text-center">QRIS</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between py-0.5">
+              <span class="text-xs font-semibold text-[var(--color-neutral-800)]">Pakai poin</span>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="o5-use-point" type="checkbox" class="peer absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" ${member.poin_aktif === 0 ? 'disabled' : ''} />
+                <div class="pointer-events-none w-11 h-6 bg-[var(--color-neutral-200)] rounded-full peer-checked:bg-[var(--color-primary-600)] peer-disabled:opacity-50 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:shadow-xs after:transition-transform peer-checked:after:translate-x-5"></div>
               </label>
-              <div id="o5-point-box" class="hidden space-y-2">
-                <div class="flex gap-2">
-                  <input id="o5-poin" type="number" min="0" max="${member.poin_aktif}" value="0" class="input-field font-mono-tabular" />
-                  <button id="o5-maks-btn" type="button" class="btn-pill btn-secondary shrink-0">Maks</button>
+            </div>
+
+            <div id="o5-point-box" class="hidden space-y-1.5">
+              <label for="o5-poin" class="text-xs font-semibold text-[var(--color-neutral-700)] block">Jumlah poin</label>
+              <div id="o5-poin-wrap" class="flex items-center rounded-[var(--radius-md)] border border-[var(--color-neutral-200)] bg-white focus-within:border-[var(--color-primary-600)] transition-colors overflow-hidden">
+                <input id="o5-poin" type="number" min="0" max="${member.poin_aktif}" value="0" class="w-full px-3.5 py-2.5 text-sm font-mono-tabular font-semibold text-[var(--color-neutral-900)] outline-none bg-transparent" />
+                <span class="pr-3.5 text-xs font-medium text-[var(--color-neutral-500)] select-none">poin</span>
+              </div>
+              <p id="o5-poin-help" class="text-[11px] text-[var(--color-neutral-500)]">Maksimal ${formatPoin(member.poin_aktif)}.</p>
+              <button id="o5-maks-btn" type="button" class="text-xs font-semibold text-[var(--color-primary-600)] hover:underline cursor-pointer pt-0.5">Pakai maksimal</button>
+            </div>
+
+            <div id="o5-notice" class="hidden rounded-[var(--radius-md)] px-3.5 py-2.5 text-[11px] leading-relaxed items-start gap-2"></div>
+
+            <div id="o5-preview" class="rounded-[var(--radius-lg)] border border-[var(--color-neutral-200)] p-4 space-y-2.5 text-xs">
+              <div class="font-bold text-[var(--color-neutral-900)]">Ringkasan</div>
+              <div class="flex items-center justify-between">
+                <span class="text-[var(--color-neutral-500)]">Harga jasa</span>
+                <span id="prev-harga" class="font-mono-tabular font-semibold text-[var(--color-neutral-900)]">Rp0</span>
+              </div>
+              <div id="prev-pot-row" class="hidden items-center justify-between">
+                <span id="prev-pot-label" class="text-[var(--color-neutral-500)]">Potongan poin</span>
+                <span id="prev-potongan" class="font-mono-tabular font-semibold text-[var(--color-success-700)]">Rp0</span>
+              </div>
+              <div class="border-t border-[var(--color-neutral-100)] pt-2.5 flex items-start justify-between">
+                <span class="text-[var(--color-neutral-500)] pt-1">Total bayar</span>
+                <div class="text-right space-y-1">
+                  <div id="prev-total" class="text-xl font-bold font-mono-tabular text-[var(--color-neutral-900)]">Rp0</div>
+                  <div id="prev-hemat-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700"></div>
                 </div>
               </div>
-            </div>
-
-            <div id="o5-preview" class="rounded-[var(--radius-lg)] bg-[var(--color-neutral-50)] p-4 space-y-1.5 text-xs">
-              <div class="flex justify-between"><span class="text-[var(--color-neutral-500)]">Potongan</span><span id="prev-potongan" class="font-mono-tabular font-semibold">Rp0</span></div>
-              <div class="flex justify-between text-sm font-bold"><span>Total Bayar</span><span id="prev-total" class="font-mono-tabular text-[var(--color-primary-600)]">Rp0</span></div>
-              <div class="flex justify-between"><span class="text-[var(--color-neutral-500)]">Poin baru</span><span id="prev-baru" class="font-mono-tabular font-semibold">+0 poin</span></div>
-              <p id="prev-note" class="hidden text-[11px] text-[var(--color-amber-700)] pt-1"></p>
+              <div class="flex items-center justify-between">
+                <span class="text-[var(--color-neutral-500)]">Poin didapat</span>
+                <span id="prev-baru" class="font-mono-tabular font-semibold text-amber-700">+0 poin</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[var(--color-neutral-500)]">Poin setelah transaksi</span>
+                <span id="prev-setelah" class="font-mono-tabular font-semibold text-[var(--color-neutral-900)]">${formatPoin(member.poin_aktif)}</span>
+              </div>
             </div>
 
             <p id="o5-error" class="hidden text-xs font-medium text-[var(--color-danger-600)]"></p>
 
-            <button id="o5-submit" type="submit" class="btn-pill btn-primary w-full">Simpan Transaksi</button>
+            <div class="space-y-2 pt-1">
+              <button id="o5-submit" type="submit" class="btn-pill btn-primary w-full font-semibold flex items-center justify-center gap-2">Simpan transaksi</button>
+              <button type="button" data-nav="/admin/member/${escapeHtml(member.kode)}" class="w-full py-1.5 text-xs font-semibold text-[var(--color-primary-600)] hover:underline cursor-pointer">Batal</button>
+            </div>
           </form>
         </div>
       </main>
@@ -683,15 +729,50 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
     const usePointEl = app.querySelector<HTMLInputElement>('#o5-use-point');
     const pointBox = app.querySelector<HTMLElement>('#o5-point-box');
     const poinEl = app.querySelector<HTMLInputElement>('#o5-poin');
+    const poinWrap = app.querySelector<HTMLElement>('#o5-poin-wrap');
+    const poinHelp = app.querySelector<HTMLElement>('#o5-poin-help');
+    const noticeEl = app.querySelector<HTMLElement>('#o5-notice');
     const errEl = app.querySelector<HTMLElement>('#o5-error');
-    const noteEl = app.querySelector<HTMLElement>('#prev-note');
     const submitBtn = app.querySelector<HTMLButtonElement>('#o5-submit');
+
+    const setInvalidSummary = (harga: number) => {
+      app.querySelector('#prev-harga')!.textContent = harga > 0 ? formatRupiah(harga) : 'Rp0';
+      const potRow = app.querySelector('#prev-pot-row');
+      potRow?.classList.remove('hidden');
+      potRow?.classList.add('flex');
+      app.querySelector('#prev-pot-label')!.textContent = 'Potongan poin';
+      app.querySelector('#prev-potongan')!.textContent = '—';
+      app.querySelector('#prev-total')!.textContent = '—';
+      const hematBadge = app.querySelector('#prev-hemat-badge');
+      hematBadge?.classList.add('hidden');
+      hematBadge?.classList.remove('inline-block');
+      app.querySelector('#prev-baru')!.textContent = '—';
+      app.querySelector('#prev-setelah')!.textContent = '—';
+      if (submitBtn) submitBtn.disabled = true;
+    };
 
     const runPreview = async () => {
       const harga = Number(hargaEl?.value ?? 0);
-      if (!harga || harga <= 0) return;
-
       const poinDiminta = pakaiPoin ? Number(poinEl?.value ?? 0) : 0;
+      if (!harga || harga <= 0) {
+        noticeEl?.classList.add('hidden');
+        return;
+      }
+
+      if (pakaiPoin && poinDiminta > member.poin_aktif) {
+        poinWrap?.classList.add('border-[var(--color-danger-500)]');
+        if (poinHelp) {
+          poinHelp.textContent = `Maksimal ${formatPoin(member.poin_aktif)}.`;
+          poinHelp.className = 'text-[11px] font-medium text-[var(--color-danger-600)]';
+        }
+        noticeEl?.classList.add('hidden');
+        setInvalidSummary(harga);
+        return;
+      }
+
+      poinWrap?.classList.remove('border-[var(--color-danger-500)]');
+      if (submitBtn) submitBtn.disabled = false;
+
       try {
         const prev = await apiRequest<TransaksiPreviewResponse>('/api/transaksi/hitung', {
           method: 'POST',
@@ -705,18 +786,49 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
         });
         lastPreview = prev;
         if (errEl) errEl.classList.add('hidden');
-        app.querySelector('#prev-potongan')!.textContent =
-          prev.potongan > 0 ? formatRupiah(-prev.potongan) : 'Rp0';
-        app.querySelector('#prev-total')!.textContent = formatRupiah(prev.total_bayar);
-        app.querySelector('#prev-baru')!.textContent = `+${prev.poin_baru} poin`;
-        if (noteEl) {
-          if (prev.disesuaikan) {
-            noteEl.textContent = `Cash dibulatkan ke kelipatan Rp1.000 (${prev.poin_dipakai} poin dipakai).`;
-            noteEl.classList.remove('hidden');
+
+        if (poinHelp) {
+          poinHelp.textContent = `Maksimal ${formatPoin(prev.poin_maks)} (batas 50% = ${formatRupiah(prev.poin_maks * 50)})`;
+          poinHelp.className = 'text-[11px] text-[var(--color-neutral-500)]';
+        }
+
+        if (noticeEl) {
+          if (metode === 'cash' && prev.disesuaikan) {
+            noticeEl.className =
+              'rounded-[var(--radius-md)] bg-[var(--color-primary-50)] text-[var(--color-primary-800)] px-3.5 py-2.5 text-[11px] leading-relaxed flex items-start gap-2';
+            noticeEl.innerHTML = `<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-primary-600)]" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span>Cash: poin disesuaikan menjadi ${prev.poin_dipakai} agar total bayar ${formatRupiah(prev.total_bayar)} (kelipatan Rp1.000).</span>`;
+          } else if (metode === 'qris') {
+            noticeEl.className =
+              'rounded-[var(--radius-md)] bg-[var(--color-neutral-50)] text-[var(--color-neutral-600)] px-3.5 py-2.5 text-[11px] leading-relaxed';
+            noticeEl.textContent = 'QRIS: tanpa pembulatan. Pembayaran dilakukan di luar aplikasi.';
           } else {
-            noteEl.classList.add('hidden');
+            noticeEl.classList.add('hidden');
           }
         }
+
+        app.querySelector('#prev-harga')!.textContent = formatRupiah(prev.harga_jasa);
+        const potRow = app.querySelector('#prev-pot-row');
+        const hematBadge = app.querySelector<HTMLElement>('#prev-hemat-badge');
+        if (prev.potongan > 0) {
+          potRow?.classList.remove('hidden');
+          potRow?.classList.add('flex');
+          app.querySelector('#prev-pot-label')!.textContent = `Potongan poin (${prev.poin_dipakai} poin)`;
+          app.querySelector('#prev-potongan')!.textContent = `−${formatRupiah(prev.potongan)}`;
+          if (hematBadge) {
+            hematBadge.textContent = `Hemat ${formatRupiah(prev.potongan)}`;
+            hematBadge.classList.remove('hidden');
+            hematBadge.classList.add('inline-block');
+          }
+        } else {
+          potRow?.classList.add('hidden');
+          potRow?.classList.remove('flex');
+          hematBadge?.classList.add('hidden');
+          hematBadge?.classList.remove('inline-block');
+        }
+
+        app.querySelector('#prev-total')!.textContent = formatRupiah(prev.total_bayar);
+        app.querySelector('#prev-baru')!.textContent = `+${prev.poin_baru} poin`;
+        app.querySelector('#prev-setelah')!.textContent = formatPoin(prev.poin_setelah);
       } catch (err) {
         if (errEl) {
           errEl.textContent = err instanceof Error ? err.message : 'Input transaksi tidak valid.';
@@ -727,7 +839,7 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
 
     const schedulePreview = () => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void runPreview(), 300);
+      timer = setTimeout(() => void runPreview(), 250);
     };
 
     app.querySelectorAll<HTMLElement>('[data-metode]').forEach((btn) => {
@@ -769,7 +881,7 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
       e.preventDefault();
       if (!hargaEl || !submitBtn || !errEl) return;
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Menyimpan...';
+      submitBtn.innerHTML = `<span class="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span>`;
 
       try {
         const receipt = await apiRequest<TransaksiReceiptResponse>('/api/transaksi', {
@@ -783,30 +895,64 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
           },
         });
 
+        const nowTime = new Intl.DateTimeFormat('id-ID', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(new Date());
+
         // O6 Transaksi Berhasil
         app.innerHTML = `
           <main class="min-h-screen px-5 pt-12 pb-12 flex justify-center" style="${ownerPageBgStyle()}">
             <div class="w-full max-w-[390px] space-y-5">
-              <div class="card-surface p-6 text-center space-y-4">
-                <div class="w-14 h-14 mx-auto rounded-full bg-[var(--color-success-100)] text-[var(--color-success-700)] flex items-center justify-center">
-                  <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
-                </div>
-                <div>
-                  <h1 class="text-xl font-bold">Transaksi Berhasil</h1>
-                  <p class="text-xs text-[var(--color-neutral-500)]">${escapeHtml(member.nama)} (${escapeHtml(member.kode)})</p>
+              <div class="card-surface p-6 space-y-5">
+                <div class="text-center space-y-2.5">
+                  <div class="w-14 h-14 mx-auto rounded-full bg-[var(--color-primary-600)] text-white flex items-center justify-center shadow-md">
+                    <svg viewBox="0 0 24 24" class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                  </div>
+                  <h1 class="text-lg font-bold text-[var(--color-neutral-900)]">Transaksi tersimpan</h1>
+                  <p class="text-xs text-[var(--color-neutral-500)]">${escapeHtml(member.nama)} · ${receipt.metode === 'qris' ? 'QRIS' : 'Cash'} · ${nowTime}</p>
                 </div>
 
-                <div class="border-t border-b border-[var(--color-neutral-100)] py-4 space-y-2 text-xs">
-                  <div class="flex justify-between"><span>Harga Jasa</span><span class="font-mono-tabular">${formatRupiah(receipt.harga_jasa)}</span></div>
-                  <div class="flex justify-between"><span>Potongan (${receipt.poin_dipakai} poin)</span><span class="font-mono-tabular">${receipt.potongan > 0 ? formatRupiah(-receipt.potongan) : 'Rp0'}</span></div>
-                  <div class="flex justify-between text-sm font-bold pt-1"><span>Total Bayar (${receipt.metode.toUpperCase()})</span><span class="font-mono-tabular">${formatRupiah(receipt.total_bayar)}</span></div>
-                  <div class="flex justify-between text-[var(--color-success-700)] font-semibold"><span>Poin Didapat</span><span>+${receipt.poin_didapat} poin</span></div>
-                  <div class="flex justify-between"><span>Saldo Poin Sekarang</span><span class="font-mono-tabular font-bold">${formatPoin(receipt.poin_setelah)}</span></div>
+                <div class="rounded-[var(--radius-lg)] border border-[var(--color-neutral-200)] p-4 space-y-2.5 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[var(--color-neutral-500)]">Harga jasa</span>
+                    <span class="font-mono-tabular font-semibold text-[var(--color-neutral-900)]">${formatRupiah(receipt.harga_jasa)}</span>
+                  </div>
+                  ${
+                    receipt.potongan > 0
+                      ? `<div class="flex items-center justify-between">
+                          <span class="text-[var(--color-neutral-500)]">Potongan poin (${receipt.poin_dipakai} poin)</span>
+                          <span class="font-mono-tabular font-semibold text-[var(--color-success-700)]">−${formatRupiah(receipt.potongan)}</span>
+                        </div>`
+                      : ''
+                  }
+                  <div class="border-t border-dashed border-[var(--color-neutral-200)] pt-2.5 flex items-start justify-between">
+                    <span class="text-[var(--color-neutral-500)] pt-1">Total bayar</span>
+                    <div class="text-right space-y-1">
+                      <div class="text-xl font-bold font-mono-tabular text-[var(--color-neutral-900)]">${formatRupiah(receipt.total_bayar)}</div>
+                      ${
+                        receipt.potongan > 0
+                          ? `<div class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700">Hemat ${formatRupiah(receipt.potongan)}</div>`
+                          : ''
+                      }
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="text-[var(--color-neutral-500)]">Poin didapat</span>
+                    <span class="font-mono-tabular font-semibold text-amber-700">+${receipt.poin_didapat} poin</span>
+                  </div>
+                  <div class="flex items-center justify-between pt-0.5">
+                    <span class="text-[var(--color-neutral-500)]">Poin ${escapeHtml(member.nama)} sekarang</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 font-mono-tabular">${formatPoin(receipt.poin_setelah)}</span>
+                  </div>
                 </div>
 
                 <div class="space-y-2">
-                  <button type="button" data-nav="/admin/member/${escapeHtml(member.kode)}" class="btn-pill btn-primary w-full">Kembali ke Detail Member</button>
-                  <button type="button" data-nav="/admin" class="btn-pill btn-ghost w-full">Ke Beranda</button>
+                  <button type="button" data-nav="/admin/member/${escapeHtml(member.kode)}" class="btn-pill btn-primary w-full font-semibold">Selesai</button>
+                  <button type="button" data-nav="/admin" class="btn-pill btn-ghost w-full text-xs">Ke Beranda</button>
                 </div>
               </div>
             </div>
@@ -817,7 +963,7 @@ export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Prom
         errEl.textContent = err instanceof Error ? err.message : 'Gagal menyimpan transaksi.';
         errEl.classList.remove('hidden');
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Simpan Transaksi';
+        submitBtn.textContent = 'Simpan transaksi';
       }
     });
   } catch (err) {
