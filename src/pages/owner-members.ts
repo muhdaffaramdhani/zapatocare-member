@@ -1129,33 +1129,72 @@ export async function renderOwnerMembersList(app: HTMLElement): Promise<void> {
  */
 export function renderOwnerMemberNew(app: HTMLElement): void {
   app.innerHTML = `
-    <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
+    <main class="min-h-screen px-5 pt-8 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
       <div class="w-full max-w-[390px] space-y-5">
-        <header class="flex items-center gap-3">
-          <button type="button" data-nav="/admin/member" class="w-11 h-11 rounded-full bg-white border border-[var(--color-neutral-200)] flex items-center justify-center cursor-pointer" aria-label="Kembali">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+        <header class="flex items-center justify-between">
+          <button type="button" data-nav="/admin/member" class="w-9 h-9 rounded-full hover:bg-[var(--color-neutral-100)] flex items-center justify-center text-[var(--color-neutral-700)] cursor-pointer" aria-label="Kembali">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
           </button>
-          <h1 class="text-xl font-bold">Buat Member Baru</h1>
+          <h1 class="text-sm font-bold text-[var(--color-neutral-900)]">Buat Member</h1>
+          <span class="w-9"></span>
         </header>
 
-        <form id="o8-form" class="card-surface p-5 space-y-4">
+        <form id="o8-form" class="card-surface p-5 space-y-4" novalidate>
           <div class="space-y-1.5">
-            <label for="o8-nama" class="text-xs font-semibold">Nama Pelanggan</label>
-            <input id="o8-nama" type="text" maxlength="40" placeholder="Contoh: Raka Pratama" class="input-field" required />
+            <label for="o8-nama" class="text-xs font-semibold text-[var(--color-neutral-700)] block">Nama panggilan</label>
+            <input id="o8-nama" type="text" maxlength="40" placeholder="Contoh: Rani" class="input-field" required />
+            <p id="o8-hint" class="text-[11px] text-[var(--color-neutral-500)]">Cukup nama panggilan. Nomor telepon dan alamat tidak disimpan.</p>
+            <p id="o8-err" class="hidden text-[11px] font-medium text-[var(--color-danger-600)]">Nama panggilan wajib diisi.</p>
           </div>
-          <p id="o8-err" class="hidden text-xs font-medium text-[var(--color-danger-600)]"></p>
-          <button id="o8-submit" type="submit" class="btn-pill btn-primary w-full">Buat Member</button>
+          <div class="rounded-[var(--radius-md)] bg-[var(--color-primary-50)] text-[var(--color-primary-800)] px-3.5 py-2.5 text-xs flex items-center gap-2.5">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 text-[var(--color-primary-600)]" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span>Kode member dibuat otomatis dengan format ZC-XXXXXX.</span>
+          </div>
+          <div class="space-y-2 pt-1">
+            <button id="o8-submit" type="submit" class="btn-pill btn-primary w-full font-semibold" disabled>Buat member</button>
+            <button type="button" data-nav="/admin/member" class="btn-pill btn-ghost w-full">Batal</button>
+          </div>
         </form>
       </div>
     </main>
   `;
   bindNavButtons(app);
 
+  const namaInput = app.querySelector<HTMLInputElement>('#o8-nama');
+  const hintEl = app.querySelector<HTMLElement>('#o8-hint');
+  const errEl = app.querySelector<HTMLElement>('#o8-err');
+  const btn = app.querySelector<HTMLButtonElement>('#o8-submit');
+  let touched = false;
+
+  const syncValidation = (showEmptyError = false) => {
+    const val = namaInput?.value.trim() ?? '';
+    const isEmpty = val.length === 0;
+    if (btn) btn.disabled = isEmpty;
+    const showErr = isEmpty && (touched || showEmptyError);
+    namaInput?.classList.toggle('border-[var(--color-danger-500)]', showErr);
+    if (errEl) {
+      if (showErr) errEl.textContent = 'Nama panggilan wajib diisi.';
+      errEl.classList.toggle('hidden', !showErr);
+    }
+    hintEl?.classList.toggle('hidden', showErr);
+  };
+
+  namaInput?.addEventListener('input', () => {
+    touched = true;
+    syncValidation();
+  });
+  namaInput?.addEventListener('blur', () => {
+    if (touched) syncValidation(true);
+  });
+
   app.querySelector('#o8-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const nama = app.querySelector<HTMLInputElement>('#o8-nama')?.value.trim() ?? '';
-    const errEl = app.querySelector<HTMLElement>('#o8-err');
-    const btn = app.querySelector<HTMLButtonElement>('#o8-submit');
+    const nama = namaInput?.value.trim() ?? '';
+    if (!nama) {
+      touched = true;
+      syncValidation(true);
+      return;
+    }
     if (!btn || !errEl) return;
 
     btn.disabled = true;
@@ -1171,28 +1210,100 @@ export function renderOwnerMemberNew(app: HTMLElement): void {
         body: { nama },
       });
       const fullLink = `${window.location.origin}${created.link_kartu}`;
+      const displayLink = `${window.location.host}${created.link_kartu}`;
       const qrDataUrl = await QRCode.toDataURL(created.qr, { width: 220, margin: 1 });
 
       // O9 Kartu Dibuat
       app.innerHTML = `
-        <main class="min-h-screen px-5 pt-10 pb-16 flex justify-center" style="${ownerPageBgStyle()}">
+        <main class="min-h-screen px-5 pt-10 pb-12 flex justify-center" style="${ownerPageBgStyle()}">
           <div class="w-full max-w-[390px] space-y-5">
-            <div class="card-surface p-6 text-center space-y-4">
-              <h1 class="text-xl font-bold">Kartu Member Siap</h1>
-              <p class="text-sm font-semibold">${escapeHtml(created.nama)}</p>
-              <img src="${qrDataUrl}" alt="QR Member" class="w-44 h-44 mx-auto rounded-[var(--radius-md)] border border-[var(--color-neutral-100)]" />
-              <div class="font-mono-tabular text-lg font-bold text-[var(--color-primary-600)]">${escapeHtml(created.kode)}</div>
-              <p class="text-xs text-[var(--color-neutral-500)] break-all">${escapeHtml(fullLink)}</p>
-              <button id="o9-copy" type="button" class="btn-pill btn-secondary w-full">Salin Link Masuk</button>
-              <button type="button" data-nav="/admin/member/${escapeHtml(created.kode)}" class="btn-pill btn-primary w-full">Lihat Detail Member</button>
+            <div class="text-center space-y-2">
+              <div class="w-13 h-13 mx-auto rounded-full bg-[var(--color-primary-600)] text-white flex items-center justify-center shadow-md">
+                <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              </div>
+              <h1 class="text-lg font-bold text-[var(--color-neutral-900)]">Member dibuat</h1>
+              <p class="text-xs text-[var(--color-neutral-500)]">Bagikan kartu dan link ini ke pelanggan.</p>
+            </div>
+
+            <div class="member-card-hero aspect-[856/540] p-5 flex flex-col justify-between">
+              <div class="relative z-10 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <img src="/assets/logo.png" alt="ZapatoCare" class="w-6 h-6 rounded-full bg-white p-0.5" />
+                  <span class="text-[11px] font-bold tracking-wider text-white/95 uppercase">ZAPATOCARE</span>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wider bg-white/15 border border-white/25 text-white uppercase">MEMBER</span>
+              </div>
+              <div class="relative z-10 flex items-end justify-between gap-3">
+                <div class="space-y-2">
+                  <div>
+                    <div class="text-lg font-bold leading-tight text-white">${escapeHtml(created.nama)}</div>
+                    <div class="text-xs font-mono-tabular text-white/80 tracking-wider mt-0.5">${escapeHtml(created.kode)}</div>
+                  </div>
+                  <div>
+                    <div class="text-[10px] font-semibold tracking-wider text-white/75 uppercase">POIN AKTIF</div>
+                    <div class="text-2xl font-bold font-mono-tabular leading-none mt-0.5">0 <span class="text-xs font-medium text-white/85">poin</span></div>
+                  </div>
+                </div>
+                <img src="${qrDataUrl}" alt="QR Member" class="w-20 h-20 rounded-[var(--radius-md)] bg-white p-1.5 shadow-md shrink-0" />
+              </div>
+            </div>
+
+            <div class="card-surface p-4 space-y-1.5">
+              <label class="text-xs font-semibold text-[var(--color-neutral-700)] block">Link kartu pelanggan</label>
+              <div class="rounded-[var(--radius-md)] bg-[var(--color-neutral-50)] border border-[var(--color-neutral-100)] px-3 py-2.5 text-xs font-mono-tabular text-[var(--color-neutral-800)] break-all">
+                ${escapeHtml(displayLink)}
+              </div>
+              <p class="text-[11px] text-[var(--color-neutral-500)] leading-relaxed">Pelanggan membuat PIN saat pertama kali membuka link ini.</p>
+            </div>
+
+            <div class="space-y-2.5">
+              <button id="o9-share" type="button" class="btn-pill btn-primary w-full font-semibold flex items-center justify-center gap-2">
+                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                Bagikan link
+              </button>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button id="o9-copy" type="button" class="btn-pill btn-ghost text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap">
+                  <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  Salin link
+                </button>
+                <button id="o9-dl" type="button" class="btn-pill btn-ghost text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap">
+                  <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Unduh gambar kartu
+                </button>
+              </div>
+              <button type="button" data-nav="/admin/member/${escapeHtml(created.kode)}" class="w-full py-2 text-xs font-semibold text-[var(--color-primary-600)] hover:underline cursor-pointer">Selesai</button>
             </div>
           </div>
         </main>
       `;
       bindNavButtons(app);
-      app.querySelector('#o9-copy')?.addEventListener('click', async (ev) => {
+      app.querySelector('#o9-copy')?.addEventListener('click', async () => {
         await navigator.clipboard.writeText(fullLink);
-        (ev.currentTarget as HTMLButtonElement).textContent = 'Link Tersalin!';
+        showMobileToast('Link disalin');
+      });
+      app.querySelector('#o9-share')?.addEventListener('click', async () => {
+        if (navigator.share) {
+          try {
+            await navigator.share({
+              title: `Kartu Member ZapatoCare - ${created.nama}`,
+              text: `Halo ${created.nama}, ini link kartu member ZapatoCare kamu:`,
+              url: fullLink,
+            });
+            return;
+          } catch {
+            // fallback to clipboard
+          }
+        }
+        await navigator.clipboard.writeText(fullLink);
+        showMobileToast('Link disalin');
+      });
+      app.querySelector('#o9-dl')?.addEventListener('click', () => {
+        void downloadPrintableCardPng({
+          kode: created.kode,
+          nama: created.nama,
+          qrPayload: created.qr,
+          orientation: 'horizontal',
+        });
       });
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
@@ -1201,8 +1312,9 @@ export function renderOwnerMemberNew(app: HTMLElement): void {
       }
       errEl.textContent = err instanceof Error ? err.message : 'Gagal membuat member.';
       errEl.classList.remove('hidden');
+      hintEl?.classList.add('hidden');
       btn.disabled = false;
-      btn.textContent = 'Buat Member';
+      btn.textContent = 'Buat member';
     }
   });
 }
