@@ -221,6 +221,7 @@ export function renderOwnerScan(app: HTMLElement): () => void {
   let scanner: Html5Qrcode | null = null;
   let stopped = false;
   let busy = false;
+  let torchOn = false;
 
   const stopCamera = async () => {
     if (scanner && scanner.isScanning) {
@@ -234,82 +235,143 @@ export function renderOwnerScan(app: HTMLElement): () => void {
   };
 
   app.innerHTML = `
-    <main class="min-h-screen bg-[var(--color-neutral-900)] text-white px-5 pt-10 pb-8 flex flex-col justify-between items-center">
-      <div class="w-full max-w-[390px] flex items-center justify-between">
-        <button id="o3-back" type="button" class="w-11 h-11 rounded-full bg-white/15 border border-white/25 flex items-center justify-center cursor-pointer" aria-label="Kembali">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+    <main class="min-h-screen bg-[#0B121E] text-white px-5 pt-10 pb-8 flex flex-col justify-between items-center relative overflow-hidden">
+      <div class="w-full max-w-[390px] flex items-center justify-between relative z-10">
+        <button id="o3-back" type="button" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 flex items-center justify-center cursor-pointer transition-colors" aria-label="Kembali">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
         </button>
-        <h1 class="text-base font-semibold">Pindai QR</h1>
-        <div class="w-11"></div>
+        <h1 class="text-sm font-bold tracking-tight">Pindai QR</h1>
+        <button id="o3-torch" type="button" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 flex items-center justify-center cursor-pointer transition-colors" aria-label="Lampu kilat">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12z"/><line x1="6" y1="6" x2="18" y2="6"/><line x1="12" y1="12" x2="12" y2="12"/></svg>
+        </button>
       </div>
 
-      <div class="w-full max-w-[390px] space-y-4 my-4">
-        <div class="relative mx-auto w-[280px] h-[280px] rounded-[var(--radius-xl)] overflow-hidden bg-black/60 border border-white/20 flex items-center justify-center">
-          <div id="o3-reader" class="w-full h-full"></div>
-          <div class="pointer-events-none absolute inset-4 border-2 border-white/40 rounded-[var(--radius-lg)]"></div>
+      <div class="w-full max-w-[390px] flex flex-col items-center justify-center my-4 relative z-10">
+        <div id="o3-viewfinder" class="relative w-[250px] h-[250px] flex items-center justify-center">
+          <div id="o3-reader" class="w-full h-full rounded-[24px] overflow-hidden opacity-90"></div>
+          <!-- 4 corner brackets -->
+          <span class="pointer-events-none absolute top-0 left-0 w-9 h-9 border-t-[3px] border-l-[3px] border-white rounded-tl-2xl"></span>
+          <span class="pointer-events-none absolute top-0 right-0 w-9 h-9 border-t-[3px] border-r-[3px] border-white rounded-tr-2xl"></span>
+          <span class="pointer-events-none absolute bottom-0 left-0 w-9 h-9 border-b-[3px] border-l-[3px] border-white rounded-bl-2xl"></span>
+          <span class="pointer-events-none absolute bottom-0 right-0 w-9 h-9 border-b-[3px] border-r-[3px] border-white rounded-br-2xl"></span>
+          <!-- Amber scan line -->
+          <span class="pointer-events-none absolute left-4 right-4 top-1/2 -translate-y-1/2 h-[2px] bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.9)] rounded-full"></span>
         </div>
-        <p id="o3-cam-status" class="text-center text-xs text-white/75">
+
+        <div id="o3-perm-card" class="hidden w-full max-w-[320px] rounded-[22px] bg-white/95 text-[var(--color-neutral-900)] p-6 text-center space-y-3 shadow-2xl">
+          <div class="w-11 h-11 mx-auto rounded-full bg-[var(--color-primary-50)] text-[var(--color-primary-600)] flex items-center justify-center">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 20 20"/><path d="M7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16"/><path d="M9.5 4h5L17 7h3a2 2 0 0 1 2 2v7.5"/></svg>
+          </div>
+          <div class="space-y-1">
+            <h2 class="text-sm font-bold">Izinkan akses kamera</h2>
+            <p class="text-xs text-[var(--color-neutral-600)]">Kamera dipakai hanya untuk membaca QR member.</p>
+          </div>
+          <button id="o3-perm-retry" type="button" class="btn-pill btn-primary !min-h-[38px] px-5 text-xs font-semibold">Izinkan</button>
+        </div>
+
+        <p id="o3-cam-status" class="text-center text-xs text-white/70 mt-4">
           Arahkan kamera ke QR di kartu member
         </p>
-
-        <div id="o3-result" class="hidden"></div>
       </div>
 
-      <form id="o3-manual-form" class="w-full max-w-[390px] bg-white/10 border border-white/20 rounded-[var(--radius-xl)] p-4 space-y-3">
-        <label for="o3-manual-kode" class="block text-xs font-semibold text-white/85">Atau masukkan kode member manual</label>
+      <form id="o3-manual-form" class="w-full max-w-[390px] bg-white/10 backdrop-blur-md border border-white/15 rounded-[20px] p-4 space-y-2.5 relative z-10">
+        <label for="o3-manual-kode" class="block text-[11px] font-medium text-white/80">Atau ketik kode member</label>
         <div class="flex gap-2">
-          <div class="flex-1 flex items-center h-11 rounded-[var(--radius-md)] bg-white text-[var(--color-neutral-900)] px-3 gap-2">
+          <div class="flex-1 flex items-center h-11 rounded-[var(--radius-full)] bg-white text-[var(--color-neutral-900)] px-4 gap-2">
             <span class="text-xs font-semibold text-[var(--color-neutral-500)]">ZC-</span>
-            <input id="o3-manual-kode" type="text" maxlength="6" placeholder="8F3K2Q" class="w-full bg-transparent font-mono-tabular font-bold text-sm uppercase outline-none" />
+            <input id="o3-manual-kode" type="text" maxlength="6" placeholder="XXXXXX" class="w-full bg-transparent font-mono-tabular font-bold text-sm uppercase outline-none" />
           </div>
-          <button type="submit" class="btn-pill btn-primary !min-h-[44px]">Cari</button>
+          <button type="submit" class="btn-pill btn-primary !min-h-[44px] px-5 text-xs font-semibold">Cari</button>
         </div>
       </form>
+
+      <div id="o3-sheet" class="hidden fixed inset-x-0 bottom-0 z-30 flex justify-center">
+        <div id="o3-sheet-panel" class="w-full max-w-[430px] bg-white text-[var(--color-neutral-900)] rounded-t-[28px] shadow-2xl px-6 pt-2.5 pb-7 translate-y-full transition-transform duration-300 ease-out">
+          <div class="w-full py-1.5 flex justify-center">
+            <span class="w-10 h-1 rounded-full bg-[var(--color-neutral-200)]"></span>
+          </div>
+          <div id="o3-sheet-body" class="pt-2"></div>
+        </div>
+      </div>
     </main>
   `;
 
+  const viewfinderEl = app.querySelector<HTMLElement>('#o3-viewfinder');
+  const permCardEl = app.querySelector<HTMLElement>('#o3-perm-card');
   const statusEl = app.querySelector<HTMLElement>('#o3-cam-status');
-  const resultEl = app.querySelector<HTMLElement>('#o3-result');
+  const sheetEl = app.querySelector<HTMLElement>('#o3-sheet');
+  const sheetPanel = app.querySelector<HTMLElement>('#o3-sheet-panel');
+  const sheetBody = app.querySelector<HTMLElement>('#o3-sheet-body');
   const kodeInput = app.querySelector<HTMLInputElement>('#o3-manual-kode');
 
+  const openSheet = (html: string) => {
+    if (!sheetEl || !sheetPanel || !sheetBody) return;
+    sheetBody.innerHTML = html;
+    sheetEl.classList.remove('hidden');
+    requestAnimationFrame(() => sheetPanel.classList.remove('translate-y-full'));
+  };
+
+  const closeSheet = () => {
+    if (!sheetEl || !sheetPanel) return;
+    sheetPanel.classList.add('translate-y-full');
+    setTimeout(() => sheetEl.classList.add('hidden'), 280);
+    busy = false;
+  };
+
   const showMemberFound = (m: MemberSummaryItem) => {
-    if (!resultEl) return;
-    resultEl.className = 'card-surface text-[var(--color-neutral-900)] p-4 space-y-3';
-    resultEl.innerHTML = `
-      <div class="flex items-center justify-between">
-        <div>
-          <div class="text-base font-bold">${escapeHtml(m.nama)}</div>
-          <div class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(m.kode)} · ${formatPoin(m.poin_aktif)}</div>
+    const isAktif = m.status === 'aktif';
+    openSheet(`
+      <div class="space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-full bg-[var(--color-primary-600)] text-white text-sm font-bold flex items-center justify-center shrink-0">
+              ${escapeHtml(m.nama.charAt(0).toUpperCase())}
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-[var(--color-neutral-900)] truncate">${escapeHtml(m.nama)}</div>
+              <div class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(m.kode)}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${isAktif ? 'bg-[var(--color-success-50)] text-[var(--color-success-700)]' : 'bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)]'}">
+              <span class="w-1.5 h-1.5 rounded-full ${isAktif ? 'bg-[var(--color-success-600)]' : 'bg-[var(--color-neutral-400)]'}"></span>
+              ${isAktif ? 'Aktif' : 'Nonaktif'}
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 whitespace-nowrap">${formatPoin(m.poin_aktif)}</span>
+          </div>
         </div>
-        <span class="badge-pill ${m.status === 'aktif' ? 'bg-[var(--color-success-100)] text-[var(--color-success-700)]' : 'bg-[var(--color-danger-100)] text-[var(--color-danger-600)]'}">${m.status}</span>
+        <button id="o3-go-tx" type="button" class="btn-pill btn-primary w-full font-semibold" ${!isAktif ? 'disabled' : ''}>Lanjut ke transaksi</button>
+        <button id="o3-go-detail" type="button" class="w-full py-1.5 text-xs font-semibold text-[var(--color-primary-600)] hover:underline cursor-pointer">Lihat detail</button>
       </div>
-      <div class="flex gap-2">
-        <button id="o3-go-tx" type="button" class="btn-pill btn-primary flex-1">Catat Transaksi</button>
-        <button id="o3-go-detail" type="button" class="btn-pill btn-ghost">Detail</button>
-      </div>
-    `;
-    resultEl.querySelector('#o3-go-tx')?.addEventListener('click', async () => {
+    `);
+    sheetBody?.querySelector('#o3-go-tx')?.addEventListener('click', async () => {
       await stopCamera();
       navigate(`/admin/transaksi/${encodeURIComponent(m.kode)}`);
     });
-    resultEl.querySelector('#o3-go-detail')?.addEventListener('click', async () => {
+    sheetBody?.querySelector('#o3-go-detail')?.addEventListener('click', async () => {
       await stopCamera();
       navigate(`/admin/member/${encodeURIComponent(m.kode)}`);
     });
   };
 
-  const showScanError = (title: string, desc: string) => {
-    if (!resultEl) return;
-    resultEl.className = 'rounded-[var(--radius-xl)] bg-[var(--color-danger-100)] text-[var(--color-danger-600)] p-4 space-y-2';
-    resultEl.innerHTML = `
-      <div class="text-sm font-semibold">${escapeHtml(title)}</div>
-      <p class="text-xs">${escapeHtml(desc)}</p>
-      <button id="o3-retry" type="button" class="btn-pill bg-white text-[var(--color-danger-600)] !min-h-[36px] text-xs">Pindai Ulang</button>
-    `;
-    resultEl.querySelector('#o3-retry')?.addEventListener('click', () => {
-      resultEl.className = 'hidden';
-      busy = false;
-    });
+  const showScanError = (kind: 'not_found' | 'invalid_qr', title: string, desc: string) => {
+    const icon =
+      kind === 'not_found'
+        ? `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="m13.5 8.5-5 5M8.5 8.5l5 5"/></svg>`
+        : `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h7v7h-7z"/></svg>`;
+    openSheet(`
+      <div class="text-center space-y-3 py-1">
+        <div class="w-11 h-11 mx-auto rounded-full bg-[var(--color-primary-50)] text-[var(--color-primary-600)] flex items-center justify-center">
+          ${icon}
+        </div>
+        <div class="space-y-1">
+          <div class="text-sm font-bold text-[var(--color-neutral-900)]">${escapeHtml(title)}</div>
+          <p class="text-xs text-[var(--color-neutral-500)] leading-relaxed">${escapeHtml(desc)}</p>
+        </div>
+        <button id="o3-retry" type="button" class="btn-pill btn-ghost !min-h-[38px] px-6 text-xs font-semibold">Pindai ulang</button>
+      </div>
+    `);
+    sheetBody?.querySelector('#o3-retry')?.addEventListener('click', closeSheet);
   };
 
   const handleDecodedPayload = async (payload: string) => {
@@ -328,8 +390,9 @@ export function renderOwnerScan(app: HTMLElement): () => void {
         return;
       }
       showScanError(
-        'QR Tidak Valid',
-        err instanceof Error ? err.message : 'QR tidak dikenali atau sudah kedaluwarsa.'
+        'invalid_qr',
+        'QR tidak valid',
+        'QR tidak dikenali atau sudah tidak berlaku. Minta pelanggan menunjukkan kartu terbaru.'
       );
     }
   };
@@ -340,6 +403,18 @@ export function renderOwnerScan(app: HTMLElement): () => void {
     navigate('/admin');
   });
 
+  app.querySelector('#o3-torch')?.addEventListener('click', async () => {
+    if (!scanner || !scanner.isScanning) return;
+    try {
+      torchOn = !torchOn;
+      await scanner.applyVideoConstraints({
+        advanced: [{ torch: torchOn } as MediaTrackConstraintSet],
+      });
+    } catch {
+      torchOn = false;
+    }
+  });
+
   kodeInput?.addEventListener('input', () => {
     kodeInput.value = kodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   });
@@ -348,7 +423,7 @@ export function renderOwnerScan(app: HTMLElement): () => void {
     e.preventDefault();
     const code6 = kodeInput?.value.trim().toUpperCase() ?? '';
     if (!/^[A-Z0-9]{6}$/.test(code6)) {
-      showScanError('Kode Tidak Valid', 'Masukkan 6 karakter kode member setelah ZC-.');
+      showScanError('not_found', 'Member tidak ditemukan', 'Periksa kode atau pindai ulang.');
       return;
     }
     try {
@@ -360,33 +435,41 @@ export function renderOwnerScan(app: HTMLElement): () => void {
         navigate('/admin/masuk', true);
         return;
       }
-      showScanError('Member Tidak Ditemukan', `Kode ZC-${code6} tidak terdaftar.`);
+      showScanError('not_found', 'Member tidak ditemukan', 'Periksa kode atau pindai ulang.');
     }
   });
 
-  try {
-    scanner = new Html5Qrcode('o3-reader');
-    void scanner
-      .start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
-        (decodedText) => {
-          void handleDecodedPayload(decodedText);
-        },
-        () => {
-          // Abaikan frame tanpa QR
-        }
-      )
-      .catch(() => {
-        if (statusEl) {
-          statusEl.textContent = 'Kamera tidak tersedia atau izin ditolak. Gunakan input manual di bawah.';
-        }
-      });
-  } catch {
-    if (statusEl) {
-      statusEl.textContent = 'Kamera tidak tersedia. Gunakan input manual di bawah.';
+  const startCamera = () => {
+    permCardEl?.classList.add('hidden');
+    viewfinderEl?.classList.remove('hidden');
+    statusEl?.classList.remove('hidden');
+    try {
+      scanner = scanner ?? new Html5Qrcode('o3-reader');
+      void scanner
+        .start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            void handleDecodedPayload(decodedText);
+          },
+          () => {
+            // Abaikan frame tanpa QR
+          }
+        )
+        .catch(() => {
+          viewfinderEl?.classList.add('hidden');
+          statusEl?.classList.add('hidden');
+          permCardEl?.classList.remove('hidden');
+        });
+    } catch {
+      viewfinderEl?.classList.add('hidden');
+      statusEl?.classList.add('hidden');
+      permCardEl?.classList.remove('hidden');
     }
-  }
+  };
+
+  app.querySelector('#o3-perm-retry')?.addEventListener('click', startCamera);
+  startCamera();
 
   return () => {
     stopped = true;
