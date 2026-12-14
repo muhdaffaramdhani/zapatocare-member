@@ -20,6 +20,14 @@ export function isValidPin(pin: unknown): pin is string {
   return typeof pin === 'string' && /^\d{6}$/.test(pin);
 }
 
+export function normalizeMemberCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.trim().toUpperCase();
+  if (/^ZC-[A-Z0-9]{6}$/.test(cleaned)) return cleaned;
+  if (/^[A-Z0-9]{6}$/.test(cleaned)) return `ZC-${cleaned}`;
+  return null;
+}
+
 export async function hashPin(pin: string): Promise<string> {
   return bcrypt.hash(pin, BCRYPT_COST);
 }
