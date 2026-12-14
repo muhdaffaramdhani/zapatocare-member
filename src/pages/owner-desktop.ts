@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { ApiClientError, apiRequest } from '../lib/api.js';
+import { downloadPrintableCardPng } from '../lib/print-card.js';
 import { navigate } from '../lib/router.js';
 import { formatPoin, formatRupiah, formatTanggal } from '../shared/format.js';
 import type { CaraKartuFisik, JenisKartuFisik, MetodePembayaran } from '../shared/types.js';
@@ -583,6 +584,8 @@ export async function renderDesktopMemberDetail(
             <button id="d3-open-tx" type="button" class="btn-pill btn-primary w-full" ${data.status !== 'aktif' ? 'disabled' : ''}>Catat Transaksi</button>
             <button id="d3-open-card" type="button" class="btn-pill btn-secondary w-full" ${data.status !== 'aktif' ? 'disabled' : ''}>Terbitkan Kartu Fisik</button>
             <div class="grid grid-cols-2 gap-2">
+              <button id="d3-dl-horiz" type="button" class="btn-pill btn-ghost text-xs">Cetak Kartu (H)</button>
+              <button id="d3-dl-vert" type="button" class="btn-pill btn-ghost text-xs">Cetak Tag (V)</button>
               <button id="d3-open-edit" type="button" class="btn-pill btn-ghost">Ubah Info</button>
               <button id="d3-reset-pin" type="button" class="btn-pill btn-ghost">Reset PIN</button>
             </div>
@@ -666,6 +669,24 @@ export async function renderDesktopMemberDetail(
     bindShellLogout(app);
 
     app.querySelector('#d3-open-tx')?.addEventListener('click', () => openDesktopTransaksiSheet(app, data));
+
+    app.querySelector('#d3-dl-horiz')?.addEventListener('click', () => {
+      void downloadPrintableCardPng({
+        kode: data.kode,
+        nama: data.nama,
+        qrPayload: data.qr,
+        orientation: 'horizontal',
+      });
+    });
+
+    app.querySelector('#d3-dl-vert')?.addEventListener('click', () => {
+      void downloadPrintableCardPng({
+        kode: data.kode,
+        nama: data.nama,
+        qrPayload: data.qr,
+        orientation: 'vertical',
+      });
+    });
 
     app.querySelector('#d3-reset-pin')?.addEventListener('click', async () => {
       await apiRequest(`/api/members/${encodeURIComponent(data.kode)}/reset-pin`, { method: 'POST' });
