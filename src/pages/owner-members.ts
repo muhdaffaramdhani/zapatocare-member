@@ -1,0 +1,787 @@
+import QRCode from 'qrcode';
+import { ApiClientError, apiRequest } from '../lib/api.js';
+import { navigate } from '../lib/router.js';
+import { formatPoin, formatRupiah, formatTanggal } from '../shared/format.js';
+import type { CaraKartuFisik, JenisKartuFisik, MetodePembayaran } from '../shared/types.js';
+import {
+  type MemberDetailResponse,
+  type MemberSummaryItem,
+  type OwnerSettingsResponse,
+  type PengingatResponse,
+  type TransaksiPreviewResponse,
+  type TransaksiReceiptResponse,
+  labelJenisKartu,
+  ownerPageBgStyle,
+  renderOwnerTabBar,
+} from '../components/owner-ui.js';
+import { bindNavButtons, escapeHtml, renderPinBoxesHtml, wirePinBoxes } from '../components/ui.js';
+
+/**
+ * O4 Detail Member
+ */
+export async function renderOwnerMemberDetail(app: HTMLElement, kode: string): Promise<void> {
+  app.innerHTML = `<main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}"><div class="w-full max-w-[390px] text-sm text-[var(--color-neutral-500)]">Memuat detail member...</div></main>`;
+
+  try {
+    const data = await apiRequest<MemberDetailResponse>(`/api/members/${encodeURIComponent(kode)}`);
+    const qrDataUrl = await QRCode.toDataURL(data.qr, { width: 180, margin: 1 });
+
+    app.innerHTML = `
+      <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
+        <div class="w-full max-w-[390px] space-y-5">
+          <header class="flex items-center gap-3">
+            <button type="button" data-nav="/owner/member" class="w-11 h-11 rounded-full bg-white border border-[var(--color-neutral-200)] flex items-center justify-center cursor-pointer" aria-label="Kembali">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <div class="flex-1 min-w-0">
+              <h1 class="text-xl font-bold truncate">${escapeHtml(data.nama)}</h1>
+              <p class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(data.kode)}</p>
+            </div>
+            <span class="badge-pill ${data.status === 'aktif' ? 'bg-[var(--color-success-100)] text-[var(--color-success-700)]' : 'bg-[var(--color-danger-100)] text-[var(--color-danger-600)]'}">${data.status}</span>
+          </header>
+
+          <section class="member-card-hero p-5 flex items-center justify-between gap-4">
+            <div class="relative z-10 space-y-1">
+              <div class="text-xs text-white/80">Poin aktif</div>
+              <div class="text-3xl font-bold font-mono-tabular">${formatPoin(data.poin_aktif)}</div>
+              <div class="text-xs text-white/90">Setara ${formatRupiah(data.setara_potongan)}</div>
+            </div>
+            <img src="${qrDataUrl}" alt="QR" class="relative z-10 w-20 h-20 rounded-[var(--radius-md)] bg-white p-1 shrink-0" />
+          </section>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" data-nav="/owner/transaksi/${escapeHtml(data.kode)}" class="btn-pill btn-primary col-span-2" ${data.status !== 'aktif' ? 'disabled' : ''}>
+              Catat Transaksi
+            </button>
+            <button id="o4-edit-open" type="button" class="btn-pill btn-secondary">Ubah Info</button>
+            <button id="o4-card-open" type="button" class="btn-pill btn-secondary" ${data.status !== 'aktif' ? 'disabled' : ''}>Kartu Fisik</button>
+            <button id="o4-reset-pin" type="button" class="btn-pill btn-ghost col-span-2">Reset PIN Member</button>
+          </div>
+
+          <p id="o4-feedback" class="hidden text-xs font-medium"></p>
+
+          <section class="card-surface p-5 space-y-3">
+            <h2 class="text-sm font-semibold">Kartu Fisik</h2>
+            ${
+              data.kartu_fisik.length === 0
+                ? `<p class="text-xs text-[var(--color-neutral-500)]">Belum ada kartu fisik diterbitkan.</p>`
+                : `<ul class="divide-y divide-[var(--color-neutral-100)]">
+                    ${data.kartu_fisik
+                      .map(
+                        (k) => `
+                          <li class="py-3 flex items-center justify-between gap-2">
+                            <div>
+                              <div class="text-sm font-semibold">${labelJenisKartu(k.jenis)}</div>
+                              <div class="text-xs text-[var(--color-neutral-500)]">${k.cara === 'poin' ? formatPoin(k.poin_dipakai) : 'Tunai'} · ${formatTanggal(k.dicatat_pada)}</div>
+                            </div>
+                            <select data-kartu-status="${k.id}" class="text-xs font-semibold border border-[var(--color-neutral-200)] rounded-[var(--radius-md)] px-2 py-1.5 bg-white">
+                              <option value="dipesan" ${k.status === 'dipesan' ? 'selected' : ''}>Dipesan</option>
+                              <option value="diserahkan" ${k.status === 'diserahkan' ? 'selected' : ''}>Diserahkan</option>
+                              <option value="hilang" ${k.status === 'hilang' ? 'selected' : ''}>Hilang</option>
+                            </select>
+                          </li>
+                        `
+                      )
+                      .join('')}
+                  </ul>`
+            }
+          </section>
+
+          <section class="card-surface p-5 space-y-3">
+            <h2 class="text-sm font-semibold">Riwayat Transaksi (${data.riwayat.length})</h2>
+            ${
+              data.riwayat.length === 0
+                ? `<p class="text-xs text-[var(--color-neutral-500)]">Belum ada transaksi.</p>`
+                : `<ul class="divide-y divide-[var(--color-neutral-100)]">
+                    ${data.riwayat
+                      .slice(0, 10)
+                      .map(
+                        (tx) => `
+                          <li class="py-2.5 flex items-center justify-between gap-2">
+                            <div>
+                              <div class="text-sm font-semibold">${formatRupiah(tx.nominal)}</div>
+                              <div class="text-xs text-[var(--color-neutral-500)]">${formatTanggal(tx.tanggal)} · ${tx.metode.toUpperCase()}</div>
+                            </div>
+                            <div class="text-right text-xs">
+                              <div class="font-semibold text-[var(--color-success-700)]">+${tx.poin_didapat} poin</div>
+                              <div class="text-[var(--color-neutral-500)]">Sisa ${tx.sisa_poin}</div>
+                            </div>
+                          </li>
+                        `
+                      )
+                      .join('')}
+                  </ul>`
+            }
+          </section>
+        </div>
+
+        <!-- Modal Ubah Info -->
+        <div id="o4-edit-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-5">
+          <form id="o4-edit-form" class="card-surface p-6 max-w-sm w-full space-y-4">
+            <h3 class="text-base font-semibold">Ubah Info Member</h3>
+            <div class="space-y-1.5">
+              <label class="text-xs font-semibold">Nama</label>
+              <input id="o4-edit-nama" type="text" maxlength="40" value="${escapeHtml(data.nama)}" class="input-field" required />
+            </div>
+            <div class="space-y-1.5">
+              <label class="text-xs font-semibold">Status</label>
+              <select id="o4-edit-status" class="input-field">
+                <option value="aktif" ${data.status === 'aktif' ? 'selected' : ''}>Aktif</option>
+                <option value="nonaktif" ${data.status === 'nonaktif' ? 'selected' : ''}>Nonaktif</option>
+              </select>
+            </div>
+            <div class="flex gap-2">
+              <button id="o4-edit-cancel" type="button" class="btn-pill btn-ghost flex-1">Batal</button>
+              <button type="submit" class="btn-pill btn-primary flex-1">Simpan</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Modal Terbitkan Kartu Fisik -->
+        <div id="o4-card-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-5">
+          <form id="o4-card-form" class="card-surface p-6 max-w-sm w-full space-y-4">
+            <h3 class="text-base font-semibold">Terbitkan Kartu Fisik</h3>
+            <div class="space-y-1.5">
+              <label class="text-xs font-semibold">Jenis Kartu</label>
+              <select id="o4-card-jenis" class="input-field">
+                <option value="emoney_custom">Kartu E-money Custom (250 poin)</option>
+                <option value="tag_lanyard">Tag Lanyard (100 poin)</option>
+                <option value="paket">Paket E-money + Tag (300 poin)</option>
+              </select>
+            </div>
+            <div class="space-y-1.5">
+              <label class="text-xs font-semibold">Cara Pembayaran</label>
+              <select id="o4-card-cara" class="input-field">
+                <option value="poin">Tukar Poin</option>
+                <option value="tunai">Bayar Tunai (di luar aplikasi)</option>
+              </select>
+            </div>
+            <p id="o4-card-err" class="hidden text-xs font-medium text-[var(--color-danger-600)]"></p>
+            <div class="flex gap-2">
+              <button id="o4-card-cancel" type="button" class="btn-pill btn-ghost flex-1">Batal</button>
+              <button type="submit" class="btn-pill btn-primary flex-1">Terbitkan</button>
+            </div>
+          </form>
+        </div>
+
+        ${renderOwnerTabBar('member')}
+      </main>
+    `;
+
+    bindNavButtons(app);
+    const fb = app.querySelector<HTMLElement>('#o4-feedback');
+
+    const editModal = app.querySelector('#o4-edit-modal');
+    app.querySelector('#o4-edit-open')?.addEventListener('click', () => editModal?.classList.remove('hidden'));
+    app.querySelector('#o4-edit-cancel')?.addEventListener('click', () => editModal?.classList.add('hidden'));
+    app.querySelector('#o4-edit-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nama = app.querySelector<HTMLInputElement>('#o4-edit-nama')?.value.trim() ?? '';
+      const status = app.querySelector<HTMLSelectElement>('#o4-edit-status')?.value ?? 'aktif';
+      await apiRequest(`/api/members/${encodeURIComponent(data.kode)}`, {
+        method: 'PATCH',
+        body: { nama, status },
+      });
+      void renderOwnerMemberDetail(app, data.kode);
+    });
+
+    const cardModal = app.querySelector('#o4-card-modal');
+    app.querySelector('#o4-card-open')?.addEventListener('click', () => cardModal?.classList.remove('hidden'));
+    app.querySelector('#o4-card-cancel')?.addEventListener('click', () => cardModal?.classList.add('hidden'));
+    app.querySelector('#o4-card-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const jenis = app.querySelector<HTMLSelectElement>('#o4-card-jenis')?.value as JenisKartuFisik;
+      const cara = app.querySelector<HTMLSelectElement>('#o4-card-cara')?.value as CaraKartuFisik;
+      const errEl = app.querySelector<HTMLElement>('#o4-card-err');
+      try {
+        await apiRequest(`/api/members/${encodeURIComponent(data.kode)}/kartu`, {
+          method: 'POST',
+          body: { jenis, cara },
+        });
+        void renderOwnerMemberDetail(app, data.kode);
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err instanceof Error ? err.message : 'Gagal menerbitkan kartu.';
+          errEl.classList.remove('hidden');
+        }
+      }
+    });
+
+    app.querySelector('#o4-reset-pin')?.addEventListener('click', async () => {
+      await apiRequest(`/api/members/${encodeURIComponent(data.kode)}/reset-pin`, { method: 'POST' });
+      if (fb) {
+        fb.textContent = 'PIN member berhasil direset. Pelanggan dapat membuat PIN baru saat masuk.';
+        fb.className = 'text-xs font-medium text-[var(--color-success-700)]';
+      }
+    });
+
+    app.querySelectorAll<HTMLSelectElement>('[data-kartu-status]').forEach((sel) => {
+      sel.addEventListener('change', async () => {
+        const id = sel.getAttribute('data-kartu-status');
+        if (!id) return;
+        await apiRequest(`/api/kartu/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: { status: sel.value },
+        });
+        void renderOwnerMemberDetail(app, data.kode);
+      });
+    });
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 401) {
+      navigate('/owner/masuk', true);
+      return;
+    }
+    app.innerHTML = `<main class="p-6 text-center text-sm text-[var(--color-danger-600)]">Member tidak ditemukan.</main>`;
+  }
+}
+
+/**
+ * O5 Catat Transaksi & O6 Transaksi Berhasil
+ */
+export async function renderOwnerTransaksi(app: HTMLElement, kode: string): Promise<void> {
+  try {
+    const member = await apiRequest<MemberDetailResponse>(`/api/members/${encodeURIComponent(kode)}`);
+    let metode: MetodePembayaran = 'cash';
+    let pakaiPoin = false;
+    let pakaiMaks = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let lastPreview: TransaksiPreviewResponse | null = null;
+
+    app.innerHTML = `
+      <main class="min-h-screen px-5 pt-10 pb-16 flex justify-center" style="${ownerPageBgStyle()}">
+        <div class="w-full max-w-[390px] space-y-5">
+          <header class="flex items-center gap-3">
+            <button type="button" data-nav="/owner/member/${escapeHtml(member.kode)}" class="w-11 h-11 rounded-full bg-white border border-[var(--color-neutral-200)] flex items-center justify-center cursor-pointer" aria-label="Kembali">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <div>
+              <h1 class="text-xl font-bold">Catat Transaksi</h1>
+              <p class="text-xs text-[var(--color-neutral-500)]">${escapeHtml(member.nama)} · <span class="font-mono-tabular">${formatPoin(member.poin_aktif)}</span></p>
+            </div>
+          </header>
+
+          <form id="o5-form" class="card-surface p-5 space-y-4">
+            <div class="space-y-1.5">
+              <label for="o5-harga" class="text-xs font-semibold">Harga Jasa (kelipatan Rp500)</label>
+              <input id="o5-harga" type="number" step="500" min="500" placeholder="35000" class="input-field font-mono-tabular font-bold" required />
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-xs font-semibold">Metode Pembayaran</label>
+              <div class="segmented-control w-full">
+                <button type="button" data-metode="cash" class="segmented-item flex-1 is-active">Cash</button>
+                <button type="button" data-metode="qris" class="segmented-item flex-1">QRIS</button>
+              </div>
+            </div>
+
+            <div class="space-y-2 pt-1">
+              <label class="flex items-center justify-between text-xs font-semibold cursor-pointer">
+                <span>Pakai poin untuk potongan</span>
+                <input id="o5-use-point" type="checkbox" class="w-5 h-5 accent-[var(--color-primary-500)]" ${member.poin_aktif === 0 ? 'disabled' : ''} />
+              </label>
+              <div id="o5-point-box" class="hidden space-y-2">
+                <div class="flex gap-2">
+                  <input id="o5-poin" type="number" min="0" max="${member.poin_aktif}" value="0" class="input-field font-mono-tabular" />
+                  <button id="o5-maks-btn" type="button" class="btn-pill btn-secondary shrink-0">Maks</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="o5-preview" class="rounded-[var(--radius-lg)] bg-[var(--color-neutral-50)] p-4 space-y-1.5 text-xs">
+              <div class="flex justify-between"><span class="text-[var(--color-neutral-500)]">Potongan</span><span id="prev-potongan" class="font-mono-tabular font-semibold">Rp0</span></div>
+              <div class="flex justify-between text-sm font-bold"><span>Total Bayar</span><span id="prev-total" class="font-mono-tabular text-[var(--color-primary-600)]">Rp0</span></div>
+              <div class="flex justify-between"><span class="text-[var(--color-neutral-500)]">Poin baru</span><span id="prev-baru" class="font-mono-tabular font-semibold">+0 poin</span></div>
+              <p id="prev-note" class="hidden text-[11px] text-[var(--color-amber-700)] pt-1"></p>
+            </div>
+
+            <p id="o5-error" class="hidden text-xs font-medium text-[var(--color-danger-600)]"></p>
+
+            <button id="o5-submit" type="submit" class="btn-pill btn-primary w-full">Simpan Transaksi</button>
+          </form>
+        </div>
+      </main>
+    `;
+
+    bindNavButtons(app);
+    const hargaEl = app.querySelector<HTMLInputElement>('#o5-harga');
+    const usePointEl = app.querySelector<HTMLInputElement>('#o5-use-point');
+    const pointBox = app.querySelector<HTMLElement>('#o5-point-box');
+    const poinEl = app.querySelector<HTMLInputElement>('#o5-poin');
+    const errEl = app.querySelector<HTMLElement>('#o5-error');
+    const noteEl = app.querySelector<HTMLElement>('#prev-note');
+    const submitBtn = app.querySelector<HTMLButtonElement>('#o5-submit');
+
+    const runPreview = async () => {
+      const harga = Number(hargaEl?.value ?? 0);
+      if (!harga || harga <= 0) return;
+
+      const poinDiminta = pakaiPoin ? Number(poinEl?.value ?? 0) : 0;
+      try {
+        const prev = await apiRequest<TransaksiPreviewResponse>('/api/transaksi/hitung', {
+          method: 'POST',
+          body: {
+            kode: member.kode,
+            harga,
+            metode,
+            poin_diminta: poinDiminta,
+            pakai_maks: pakaiPoin && pakaiMaks,
+          },
+        });
+        lastPreview = prev;
+        if (errEl) errEl.classList.add('hidden');
+        app.querySelector('#prev-potongan')!.textContent =
+          prev.potongan > 0 ? formatRupiah(-prev.potongan) : 'Rp0';
+        app.querySelector('#prev-total')!.textContent = formatRupiah(prev.total_bayar);
+        app.querySelector('#prev-baru')!.textContent = `+${prev.poin_baru} poin`;
+        if (noteEl) {
+          if (prev.disesuaikan) {
+            noteEl.textContent = `Cash dibulatkan ke kelipatan Rp1.000 (${prev.poin_dipakai} poin dipakai).`;
+            noteEl.classList.remove('hidden');
+          } else {
+            noteEl.classList.add('hidden');
+          }
+        }
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err instanceof Error ? err.message : 'Input transaksi tidak valid.';
+          errEl.classList.remove('hidden');
+        }
+      }
+    };
+
+    const schedulePreview = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void runPreview(), 300);
+    };
+
+    app.querySelectorAll<HTMLElement>('[data-metode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.getAttribute('data-metode');
+        if (next === 'cash' || next === 'qris') {
+          metode = next;
+          app.querySelectorAll('[data-metode]').forEach((b) =>
+            b.classList.toggle('is-active', b === btn)
+          );
+          schedulePreview();
+        }
+      });
+    });
+
+    hargaEl?.addEventListener('input', schedulePreview);
+    poinEl?.addEventListener('input', () => {
+      pakaiMaks = false;
+      schedulePreview();
+    });
+
+    usePointEl?.addEventListener('change', () => {
+      pakaiPoin = Boolean(usePointEl.checked);
+      pointBox?.classList.toggle('hidden', !pakaiPoin);
+      if (!pakaiPoin) pakaiMaks = false;
+      schedulePreview();
+    });
+
+    app.querySelector('#o5-maks-btn')?.addEventListener('click', () => {
+      pakaiMaks = true;
+      if (lastPreview && poinEl) {
+        poinEl.value = String(lastPreview.poin_maks);
+      }
+      schedulePreview();
+    });
+
+    app.querySelector('#o5-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!hargaEl || !submitBtn || !errEl) return;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Menyimpan...';
+
+      try {
+        const receipt = await apiRequest<TransaksiReceiptResponse>('/api/transaksi', {
+          method: 'POST',
+          body: {
+            kode: member.kode,
+            harga: Number(hargaEl.value),
+            metode,
+            poin_diminta: pakaiPoin ? Number(poinEl?.value ?? 0) : 0,
+            pakai_maks: pakaiPoin && pakaiMaks,
+          },
+        });
+
+        // O6 Transaksi Berhasil
+        app.innerHTML = `
+          <main class="min-h-screen px-5 pt-12 pb-12 flex justify-center" style="${ownerPageBgStyle()}">
+            <div class="w-full max-w-[390px] space-y-5">
+              <div class="card-surface p-6 text-center space-y-4">
+                <div class="w-14 h-14 mx-auto rounded-full bg-[var(--color-success-100)] text-[var(--color-success-700)] flex items-center justify-center">
+                  <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <div>
+                  <h1 class="text-xl font-bold">Transaksi Berhasil</h1>
+                  <p class="text-xs text-[var(--color-neutral-500)]">${escapeHtml(member.nama)} (${escapeHtml(member.kode)})</p>
+                </div>
+
+                <div class="border-t border-b border-[var(--color-neutral-100)] py-4 space-y-2 text-xs">
+                  <div class="flex justify-between"><span>Harga Jasa</span><span class="font-mono-tabular">${formatRupiah(receipt.harga_jasa)}</span></div>
+                  <div class="flex justify-between"><span>Potongan (${receipt.poin_dipakai} poin)</span><span class="font-mono-tabular">${receipt.potongan > 0 ? formatRupiah(-receipt.potongan) : 'Rp0'}</span></div>
+                  <div class="flex justify-between text-sm font-bold pt-1"><span>Total Bayar (${receipt.metode.toUpperCase()})</span><span class="font-mono-tabular">${formatRupiah(receipt.total_bayar)}</span></div>
+                  <div class="flex justify-between text-[var(--color-success-700)] font-semibold"><span>Poin Didapat</span><span>+${receipt.poin_didapat} poin</span></div>
+                  <div class="flex justify-between"><span>Saldo Poin Sekarang</span><span class="font-mono-tabular font-bold">${formatPoin(receipt.poin_setelah)}</span></div>
+                </div>
+
+                <div class="space-y-2">
+                  <button type="button" data-nav="/owner/member/${escapeHtml(member.kode)}" class="btn-pill btn-primary w-full">Kembali ke Detail Member</button>
+                  <button type="button" data-nav="/owner" class="btn-pill btn-ghost w-full">Ke Beranda</button>
+                </div>
+              </div>
+            </div>
+          </main>
+        `;
+        bindNavButtons(app);
+      } catch (err) {
+        errEl.textContent = err instanceof Error ? err.message : 'Gagal menyimpan transaksi.';
+        errEl.classList.remove('hidden');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Simpan Transaksi';
+      }
+    });
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 401) {
+      navigate('/owner/masuk', true);
+      return;
+    }
+    app.innerHTML = `<main class="p-6 text-center text-sm text-[var(--color-danger-600)]">Member tidak ditemukan.</main>`;
+  }
+}
+
+/**
+ * O7 Daftar Member
+ */
+export async function renderOwnerMembersList(app: HTMLElement): Promise<void> {
+  let q = '';
+  let filter: 'semua' | 'perlu' = 'semua';
+
+  const load = async () => {
+    try {
+      const res = await apiRequest<{ items: MemberSummaryItem[]; total: number }>(
+        `/api/members?q=${encodeURIComponent(q)}&filter=${filter}`
+      );
+      const listEl = app.querySelector('#o7-list');
+      if (!listEl) return;
+
+      if (res.items.length === 0) {
+        listEl.innerHTML = `<div class="card-surface p-6 text-center text-xs text-[var(--color-neutral-500)]">Member tidak ditemukan.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = `
+        <div class="card-surface divide-y divide-[var(--color-neutral-100)]">
+          ${res.items
+            .map(
+              (m) => `
+                <button type="button" data-nav="/owner/member/${escapeHtml(m.kode)}" class="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--color-neutral-25)] cursor-pointer">
+                  <div>
+                    <div class="text-sm font-semibold">${escapeHtml(m.nama)}</div>
+                    <div class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(m.kode)} · ${formatPoin(m.poin_aktif)}</div>
+                  </div>
+                  <span class="badge-pill ${m.status === 'aktif' ? 'bg-[var(--color-success-100)] text-[var(--color-success-700)]' : 'bg-[var(--color-danger-100)] text-[var(--color-danger-600)]'}">${m.status}</span>
+                </button>
+              `
+            )
+            .join('')}
+        </div>
+      `;
+      bindNavButtons(app);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        navigate('/owner/masuk', true);
+      }
+    }
+  };
+
+  app.innerHTML = `
+    <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
+      <div class="w-full max-w-[390px] space-y-4">
+        <header class="flex items-center justify-between">
+          <h1 class="text-2xl font-bold tracking-tight">Member</h1>
+          <button type="button" data-nav="/owner/member/baru" class="btn-pill btn-primary !min-h-[40px] !px-4 text-xs">+ Baru</button>
+        </header>
+
+        <input id="o7-search" type="search" placeholder="Cari nama atau kode ZC-..." class="input-field" />
+
+        <div class="segmented-control w-full">
+          <button type="button" data-filter="semua" class="segmented-item flex-1 is-active">Semua</button>
+          <button type="button" data-filter="perlu" class="segmented-item flex-1">Perlu diingatkan</button>
+        </div>
+
+        <div id="o7-list" class="text-xs text-[var(--color-neutral-500)]">Memuat...</div>
+      </div>
+      ${renderOwnerTabBar('member')}
+    </main>
+  `;
+  bindNavButtons(app);
+
+  let searchTimer: ReturnType<typeof setTimeout> | null = null;
+  app.querySelector<HTMLInputElement>('#o7-search')?.addEventListener('input', (e) => {
+    q = (e.target as HTMLInputElement).value;
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => void load(), 250);
+  });
+
+  app.querySelectorAll<HTMLElement>('[data-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const f = btn.getAttribute('data-filter');
+      if (f === 'semua' || f === 'perlu') {
+        filter = f;
+        app.querySelectorAll('[data-filter]').forEach((b) =>
+          b.classList.toggle('is-active', b === btn)
+        );
+        void load();
+      }
+    });
+  });
+
+  await load();
+}
+
+/**
+ * O8 Buat Member & O9 Kartu Dibuat
+ */
+export function renderOwnerMemberNew(app: HTMLElement): void {
+  app.innerHTML = `
+    <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
+      <div class="w-full max-w-[390px] space-y-5">
+        <header class="flex items-center gap-3">
+          <button type="button" data-nav="/owner/member" class="w-11 h-11 rounded-full bg-white border border-[var(--color-neutral-200)] flex items-center justify-center cursor-pointer" aria-label="Kembali">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <h1 class="text-xl font-bold">Buat Member Baru</h1>
+        </header>
+
+        <form id="o8-form" class="card-surface p-5 space-y-4">
+          <div class="space-y-1.5">
+            <label for="o8-nama" class="text-xs font-semibold">Nama Pelanggan</label>
+            <input id="o8-nama" type="text" maxlength="40" placeholder="Contoh: Raka Pratama" class="input-field" required />
+          </div>
+          <p id="o8-err" class="hidden text-xs font-medium text-[var(--color-danger-600)]"></p>
+          <button id="o8-submit" type="submit" class="btn-pill btn-primary w-full">Buat Member</button>
+        </form>
+      </div>
+    </main>
+  `;
+  bindNavButtons(app);
+
+  app.querySelector('#o8-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nama = app.querySelector<HTMLInputElement>('#o8-nama')?.value.trim() ?? '';
+    const errEl = app.querySelector<HTMLElement>('#o8-err');
+    const btn = app.querySelector<HTMLButtonElement>('#o8-submit');
+    if (!btn || !errEl) return;
+
+    btn.disabled = true;
+    btn.textContent = 'Membuat...';
+    try {
+      const created = await apiRequest<{
+        kode: string;
+        nama: string;
+        link_kartu: string;
+        qr: string;
+      }>('/api/members', {
+        method: 'POST',
+        body: { nama },
+      });
+      const fullLink = `${window.location.origin}${created.link_kartu}`;
+      const qrDataUrl = await QRCode.toDataURL(created.qr, { width: 220, margin: 1 });
+
+      // O9 Kartu Dibuat
+      app.innerHTML = `
+        <main class="min-h-screen px-5 pt-10 pb-16 flex justify-center" style="${ownerPageBgStyle()}">
+          <div class="w-full max-w-[390px] space-y-5">
+            <div class="card-surface p-6 text-center space-y-4">
+              <h1 class="text-xl font-bold">Kartu Member Siap</h1>
+              <p class="text-sm font-semibold">${escapeHtml(created.nama)}</p>
+              <img src="${qrDataUrl}" alt="QR Member" class="w-44 h-44 mx-auto rounded-[var(--radius-md)] border border-[var(--color-neutral-100)]" />
+              <div class="font-mono-tabular text-lg font-bold text-[var(--color-primary-600)]">${escapeHtml(created.kode)}</div>
+              <p class="text-xs text-[var(--color-neutral-500)] break-all">${escapeHtml(fullLink)}</p>
+              <button id="o9-copy" type="button" class="btn-pill btn-secondary w-full">Salin Link Masuk</button>
+              <button type="button" data-nav="/owner/member/${escapeHtml(created.kode)}" class="btn-pill btn-primary w-full">Lihat Detail Member</button>
+            </div>
+          </div>
+        </main>
+      `;
+      bindNavButtons(app);
+      app.querySelector('#o9-copy')?.addEventListener('click', async (ev) => {
+        await navigator.clipboard.writeText(fullLink);
+        (ev.currentTarget as HTMLButtonElement).textContent = 'Link Tersalin!';
+      });
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        navigate('/owner/masuk', true);
+        return;
+      }
+      errEl.textContent = err instanceof Error ? err.message : 'Gagal membuat member.';
+      errEl.classList.remove('hidden');
+      btn.disabled = false;
+      btn.textContent = 'Buat Member';
+    }
+  });
+}
+
+/**
+ * O10 Pengingat
+ */
+export async function renderOwnerReminders(app: HTMLElement): Promise<void> {
+  app.innerHTML = `<main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}"><div class="w-full max-w-[390px] text-sm text-[var(--color-neutral-500)]">Memuat pengingat...</div>${renderOwnerTabBar('pengingat')}</main>`;
+  bindNavButtons(app);
+
+  try {
+    const res = await apiRequest<PengingatResponse>('/api/pengingat');
+    app.innerHTML = `
+      <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
+        <div class="w-full max-w-[390px] space-y-4">
+          <header>
+            <h1 class="text-2xl font-bold tracking-tight">Pengingat</h1>
+            <p class="text-xs text-[var(--color-neutral-500)]">Member aktif yang belum berkunjung &gt; ${res.batas_pengingat_hari} hari.</p>
+          </header>
+
+          ${
+            res.items.length === 0
+              ? `<div class="card-surface p-6 text-center text-xs text-[var(--color-neutral-500)]">Semua member masih aktif berkunjung.</div>`
+              : `<div class="space-y-3">
+                  ${res.items
+                    .map(
+                      (m) => `
+                        <div class="card-surface p-4 space-y-2.5">
+                          <div class="flex items-center justify-between">
+                            <div>
+                              <div class="text-sm font-semibold">${escapeHtml(m.nama)}</div>
+                              <div class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(m.kode)} · ${m.hari_sejak_order ?? 0} hari lalu · ${formatPoin(m.poin_aktif)}</div>
+                            </div>
+                            <button type="button" data-copy="${escapeHtml(m.pesan)}" class="btn-pill btn-secondary !min-h-[36px] !px-3.5 text-xs">Salin pesan</button>
+                          </div>
+                          <p class="text-xs text-[var(--color-neutral-600)] bg-[var(--color-neutral-50)] p-2.5 rounded-[var(--radius-md)]">${escapeHtml(m.pesan)}</p>
+                        </div>
+                      `
+                    )
+                    .join('')}
+                </div>`
+          }
+        </div>
+        ${renderOwnerTabBar('pengingat')}
+      </main>
+    `;
+    bindNavButtons(app);
+    app.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const msg = btn.getAttribute('data-copy');
+        if (!msg) return;
+        await navigator.clipboard.writeText(msg);
+        btn.textContent = 'Tersalin!';
+        setTimeout(() => {
+          btn.textContent = 'Salin pesan';
+        }, 1500);
+      });
+    });
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 401) {
+      navigate('/owner/masuk', true);
+    }
+  }
+}
+
+/**
+ * O11 Pengaturan
+ */
+export async function renderOwnerSettings(app: HTMLElement): Promise<void> {
+  try {
+    const s = await apiRequest<OwnerSettingsResponse>('/api/settings');
+    app.innerHTML = `
+      <main class="min-h-screen px-5 pt-10 pb-28 flex justify-center" style="${ownerPageBgStyle()}">
+        <div class="w-full max-w-[390px] space-y-5">
+          <h1 class="text-2xl font-bold tracking-tight">Pengaturan</h1>
+
+          <form id="o11-settings-form" class="card-surface p-5 space-y-3">
+            <h2 class="text-sm font-semibold">Aturan Poin &amp; Kartu Fisik</h2>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div><label class="font-semibold block mb-1">Rupiah / 1 poin</label><input name="rupiah_per_poin" type="number" value="${s.rupiah_per_poin}" class="input-field font-mono-tabular" /></div>
+              <div><label class="font-semibold block mb-1">Nilai tukar (Rp)</label><input name="nilai_tukar_poin" type="number" value="${s.nilai_tukar_poin}" class="input-field font-mono-tabular" /></div>
+              <div><label class="font-semibold block mb-1">Batas potong (%)</label><input name="batas_potongan_persen" type="number" value="${s.batas_potongan_persen}" class="input-field font-mono-tabular" /></div>
+              <div><label class="font-semibold block mb-1">Berlaku (hari)</label><input name="masa_berlaku_hari" type="number" value="${s.masa_berlaku_hari}" class="input-field font-mono-tabular" /></div>
+              <div><label class="font-semibold block mb-1">Pengingat (hari)</label><input name="batas_pengingat_hari" type="number" value="${s.batas_pengingat_hari}" class="input-field font-mono-tabular" /></div>
+              <div><label class="font-semibold block mb-1">E-money (poin)</label><input name="harga_emoney_poin" type="number" value="${s.harga_emoney_poin}" class="input-field font-mono-tabular" /></div>
+              <div><label class="font-semibold block mb-1">Tag lanyard (poin)</label><input name="harga_tag_poin" type="number" value="${s.harga_tag_poin}" class="input-field font-mono-tabular" /></div>
+              <div><label class="font-semibold block mb-1">Paket (poin)</label><input name="harga_paket_poin" type="number" value="${s.harga_paket_poin}" class="input-field font-mono-tabular" /></div>
+            </div>
+            <p id="o11-msg" class="hidden text-xs font-medium"></p>
+            <button type="submit" class="btn-pill btn-primary w-full">Simpan Pengaturan</button>
+          </form>
+
+          <form id="o11-pin-form" class="card-surface p-5 space-y-3">
+            <h2 class="text-sm font-semibold">Ubah PIN Owner</h2>
+            ${renderPinBoxesHtml('o11-pin-lama', 'PIN Lama')}
+            ${renderPinBoxesHtml('o11-pin-baru', 'PIN Baru')}
+            <p id="o11-pin-msg" class="hidden text-xs font-medium"></p>
+            <button type="submit" class="btn-pill btn-secondary w-full">Simpan PIN Owner</button>
+          </form>
+
+          <button id="o11-logout" type="button" class="btn-pill btn-danger w-full">Keluar dari Owner</button>
+        </div>
+        ${renderOwnerTabBar('pengaturan')}
+      </main>
+    `;
+    bindNavButtons(app);
+
+    const oldPin = wirePinBoxes(app, 'o11-pin-lama');
+    const newPin = wirePinBoxes(app, 'o11-pin-baru');
+
+    app.querySelector<HTMLFormElement>('#o11-settings-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.currentTarget as HTMLFormElement;
+      const fd = new FormData(form);
+      const payload = Object.fromEntries(
+        Array.from(fd.entries()).map(([k, v]) => [k, Number(v)])
+      );
+      const msgEl = app.querySelector<HTMLElement>('#o11-msg');
+      try {
+        await apiRequest('/api/settings', { method: 'PUT', body: payload });
+        if (msgEl) {
+          msgEl.textContent = 'Pengaturan berhasil disimpan.';
+          msgEl.className = 'text-xs font-medium text-[var(--color-success-700)]';
+        }
+      } catch (err) {
+        if (msgEl) {
+          msgEl.textContent = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan.';
+          msgEl.className = 'text-xs font-medium text-[var(--color-danger-600)]';
+        }
+      }
+    });
+
+    app.querySelector('#o11-pin-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msgEl = app.querySelector<HTMLElement>('#o11-pin-msg');
+      if (!oldPin || !newPin || !msgEl) return;
+      try {
+        await apiRequest('/api/owner/ubah-pin', {
+          method: 'POST',
+          body: { pin_lama: oldPin.value, pin_baru: newPin.value },
+        });
+        oldPin.value = '';
+        newPin.value = '';
+        wirePinBoxes(app, 'o11-pin-lama');
+        wirePinBoxes(app, 'o11-pin-baru');
+        msgEl.textContent = 'PIN Owner berhasil diperbarui.';
+        msgEl.className = 'text-xs font-medium text-[var(--color-success-700)]';
+      } catch (err) {
+        msgEl.textContent = err instanceof Error ? err.message : 'Gagal mengubah PIN.';
+        msgEl.className = 'text-xs font-medium text-[var(--color-danger-600)]';
+      }
+    });
+
+    app.querySelector('#o11-logout')?.addEventListener('click', async () => {
+      await apiRequest('/api/owner/keluar', { method: 'POST' });
+      navigate('/owner/masuk', true);
+    });
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 401) {
+      navigate('/owner/masuk', true);
+    }
+  }
+}
