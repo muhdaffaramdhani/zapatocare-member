@@ -970,12 +970,12 @@ export async function renderDesktopMemberDetail(
               : 'text-[var(--color-danger-600)] font-semibold';
           return `
             <tr class="hover:bg-[var(--color-neutral-50)]/70 transition-colors">
-              <td class="py-3 text-xs text-[var(--color-neutral-600)] whitespace-nowrap">${r.tanggal}</td>
-              <td class="py-3 text-xs whitespace-nowrap">${jenisBadge}</td>
-              <td class="py-3 text-xs text-[var(--color-neutral-600)]">${r.metode}</td>
-              <td class="py-3 text-xs font-mono-tabular font-semibold text-[var(--color-neutral-900)] whitespace-nowrap">${r.nominalText}</td>
-              <td class="py-3 text-xs font-mono-tabular whitespace-nowrap ${poinClass}">${r.poinText}</td>
-              <td class="py-3 text-xs text-[var(--color-neutral-500)] whitespace-nowrap">${r.hangusText}</td>
+              <td class="py-3 pl-4 pr-3 text-xs text-[var(--color-neutral-600)] whitespace-nowrap">${r.tanggal}</td>
+              <td class="py-3 px-3 text-xs whitespace-nowrap">${jenisBadge}</td>
+              <td class="py-3 px-3 text-xs text-[var(--color-neutral-600)]">${r.metode}</td>
+              <td class="py-3 px-3 text-xs font-mono-tabular font-semibold text-[var(--color-neutral-900)] whitespace-nowrap">${r.nominalText}</td>
+              <td class="py-3 px-3 text-xs font-mono-tabular whitespace-nowrap ${poinClass}">${r.poinText}</td>
+              <td class="py-3 pl-3 pr-4 text-xs text-[var(--color-neutral-500)] whitespace-nowrap">${r.hangusText}</td>
             </tr>
           `;
         })
@@ -1106,12 +1106,12 @@ export async function renderDesktopMemberDetail(
               <table class="w-full text-sm text-left">
                 <thead class="text-[11px] font-semibold tracking-wider text-[var(--color-neutral-400)] uppercase border-y border-[var(--color-neutral-100)] bg-[var(--color-neutral-50)]/60">
                   <tr>
-                    <th class="py-2.5 pr-3">TANGGAL</th>
-                    <th class="py-2.5 pr-3">JENIS</th>
-                    <th class="py-2.5 pr-3">METODE</th>
-                    <th class="py-2.5 pr-3">NOMINAL</th>
-                    <th class="py-2.5 pr-3">POIN</th>
-                    <th class="py-2.5">HANGUS</th>
+                    <th class="py-2.5 pl-4 pr-3">TANGGAL</th>
+                    <th class="py-2.5 px-3">JENIS</th>
+                    <th class="py-2.5 px-3">METODE</th>
+                    <th class="py-2.5 px-3">NOMINAL</th>
+                    <th class="py-2.5 px-3">POIN</th>
+                    <th class="py-2.5 pl-3 pr-4">HANGUS</th>
                   </tr>
                 </thead>
                 <tbody id="d3-history-body" class="divide-y divide-[var(--color-neutral-100)]">
