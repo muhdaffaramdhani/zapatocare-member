@@ -148,8 +148,15 @@ function openDraggableBottomSheet(
 /**
  * C1 Masuk Pelanggan & C2 Buat PIN
  */
+const LAST_KODE_KEY = 'zapatocare_last_kode';
+
 export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
-  const initialKode = extractSixCharCode(route.query.get('kode'));
+  const queryKode = extractSixCharCode(route.query.get('kode'));
+  const savedKode = extractSixCharCode(localStorage.getItem(LAST_KODE_KEY));
+  const initialKode = queryKode || savedKode;
+  if (queryKode) {
+    localStorage.setItem(LAST_KODE_KEY, queryKode);
+  }
   let mode: 'login' | 'create-pin' = 'login';
   let pendingKode = initialKode ? `ZC-${initialKode}` : '';
   let pendingNama = '';
@@ -346,12 +353,14 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
         });
 
         if (res.perlu_buat_pin) {
+          localStorage.setItem(LAST_KODE_KEY, code6);
           pendingKode = res.kode;
           pendingNama = res.nama;
           mode = 'create-pin';
           render();
           return;
         }
+        localStorage.setItem(LAST_KODE_KEY, code6);
         navigate('/kartu', true);
       } catch (err) {
         errEl.textContent =
