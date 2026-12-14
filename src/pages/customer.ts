@@ -458,6 +458,10 @@ export async function renderCustomerCard(app: HTMLElement): Promise<void> {
 
   try {
     const data = await apiRequest<KartuResponse>('/api/pelanggan/kartu');
+    sessionStorage.setItem(
+      'zapatocare_profile_cache',
+      JSON.stringify({ nama: data.nama, kode: data.kode, status: data.status })
+    );
     const qrDataUrl = await QRCode.toDataURL(data.qr, {
       width: 240,
       margin: 1,
@@ -861,16 +865,38 @@ export async function renderCustomerAccount(app: HTMLElement): Promise<void> {
     kode: '',
     status: 'aktif',
   };
-
   try {
-    const kartu = await apiRequest<KartuResponse>('/api/pelanggan/kartu');
-    memberData = { nama: kartu.nama, kode: kartu.kode, status: kartu.status };
-  } catch (err) {
-    if (err instanceof ApiClientError && err.status === 401) {
-      navigate('/masuk', true);
-      return;
+    const cached = sessionStorage.getItem('zapatocare_profile_cache');
+    if (cached) {
+      const parsed = JSON.parse(cached) as { nama?: string; kode?: string; status?: string };
+      if (parsed.nama && parsed.kode) {
+        memberData = { nama: parsed.nama, kode: parsed.kode, status: parsed.status ?? 'aktif' };
+      }
     }
+  } catch {
+    // ignore storage errors
   }
+
+  // Refresh in background so tapping profile icon opens instantly with zero delay
+  void apiRequest<KartuResponse>('/api/pelanggan/kartu')
+    .then((kartu) => {
+      sessionStorage.setItem(
+        'zapatocare_profile_cache',
+        JSON.stringify({ nama: kartu.nama, kode: kartu.kode, status: kartu.status })
+      );
+      memberData = { nama: kartu.nama, kode: kartu.kode, status: kartu.status };
+      const nameEl = app.querySelector('#c5-profile-name');
+      const codeEl = app.querySelector('#c5-profile-kode');
+      const avatarEl = app.querySelector('#c5-profile-avatar');
+      if (nameEl) nameEl.textContent = kartu.nama;
+      if (codeEl) codeEl.textContent = kartu.kode;
+      if (avatarEl) avatarEl.textContent = kartu.nama.charAt(0).toUpperCase();
+    })
+    .catch((err) => {
+      if (err instanceof ApiClientError && err.status === 401) {
+        navigate('/masuk', true);
+      }
+    });
 
   app.innerHTML = `
     <main class="min-h-screen px-5 pt-8 pb-28 flex justify-center" style="${pageBgStyle()}">
@@ -884,12 +910,12 @@ export async function renderCustomerAccount(app: HTMLElement): Promise<void> {
         </header>
 
         <section class="text-center space-y-2 pt-2">
-          <div class="w-16 h-16 mx-auto rounded-full bg-[var(--color-primary-600)] text-white text-2xl font-bold flex items-center justify-center shadow-md">
+          <div id="c5-profile-avatar" class="w-16 h-16 mx-auto rounded-full bg-[var(--color-primary-600)] text-white text-2xl font-bold flex items-center justify-center shadow-md">
             ${escapeHtml(memberData.nama.charAt(0).toUpperCase())}
           </div>
           <div>
-            <div class="text-lg font-bold text-[var(--color-neutral-900)]">${escapeHtml(memberData.nama)}</div>
-            <div class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(memberData.kode)}</div>
+            <div id="c5-profile-name" class="text-lg font-bold text-[var(--color-neutral-900)]">${escapeHtml(memberData.nama)}</div>
+            <div id="c5-profile-kode" class="text-xs font-mono-tabular text-[var(--color-neutral-500)]">${escapeHtml(memberData.kode)}</div>
           </div>
           <div>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--color-success-50)] text-[var(--color-success-700)]">

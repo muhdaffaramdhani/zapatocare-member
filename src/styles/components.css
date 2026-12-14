@@ -1,5 +1,12 @@
 /* Komponen & Utilitas Dasar — Mengacu Figma ZapatoCare-Member */
 
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .font-mono-tabular {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
