@@ -309,9 +309,11 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
               Masuk
             </button>
 
-            <p class="text-center text-xs text-[var(--color-neutral-500)]">
-              Belum punya PIN atau lupa PIN? Hubungi kasir ZapatoCare.
-            </p>
+            <div class="text-center">
+              <button id="c1-forgot-pin" type="button" class="text-xs font-semibold text-[var(--color-primary-600)] hover:underline cursor-pointer">
+                Lupa PIN?
+              </button>
+            </div>
           </form>
         </div>
       </main>
@@ -324,6 +326,22 @@ export function renderCustomerLogin(app: HTMLElement, route: RouteMatch): void {
 
     kodeInput?.addEventListener('input', () => {
       kodeInput.value = kodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    });
+
+    app.querySelector('#c1-forgot-pin')?.addEventListener('click', () => {
+      openDraggableBottomSheet(app, (body, close) => {
+        body.className = 'space-y-4 pt-1';
+        body.innerHTML = `
+          <div>
+            <h3 class="text-base font-bold text-[var(--color-neutral-900)]">Lupa PIN?</h3>
+            <p class="text-xs text-[var(--color-neutral-600)] mt-1 leading-relaxed">
+              Hubungi admin ZapatoCare untuk mereset PIN kamu. Setelah direset, kamu dapat membuat PIN baru saat masuk kembali.
+            </p>
+          </div>
+          <button id="c1-fp-ok" type="button" class="btn-pill btn-primary w-full font-semibold">Mengerti</button>
+        `;
+        body.querySelector('#c1-fp-ok')?.addEventListener('click', close);
+      });
     });
 
     app.querySelector('#c1-form')?.addEventListener('submit', async (e) => {
